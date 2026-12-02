@@ -1,0 +1,46 @@
+{"q": "點滴瓶可以回收嗎", "type": "answer", "county": "全國", "gold": "點滴瓶可回收嗎", "must": "清潔隊|回收車", "never": "", "split": "test2"}
+{"q": "奶粉罐的罐身是鐵、蓋子是塑膠，要拆開分類嗎", "type": "answer", "county": "全國", "gold": "奶粉罐瓶身為鐵", "must": "", "never": "", "split": "test2"}
+{"q": "為什麼要回收乾電池", "type": "answer", "county": "全國", "gold": "為何要回收廢乾電池", "must": "重金屬|污染", "never": "", "split": "test2"}
+{"q": "燈管可以跟玻璃一起回收嗎", "type": "answer", "county": "全國", "gold": "廢照明光源可以當成玻璃", "must": "分開|不", "never": "", "split": "test2"}
+{"q": "廚餘回收之後會拿去做什麼", "type": "answer", "county": "全國", "gold": "廚餘回收後有什麼用途", "must": "堆肥|飼料|養豬|餵", "never": "", "split": "test2"}
+{"q": "什麼樣的塑膠袋可以回收", "type": "answer", "county": "全國", "gold": "塑膠袋可回收？|乾淨不含油漬", "must": "單一|乾淨|透明", "never": "", "split": "test2"}
+{"q": "回收的舊衣服後來會去哪裡", "type": "answer", "county": "全國", "gold": "回收後的舊衣哪裡去", "must": "捐贈|國外|抹布|販售", "never": "", "split": "test2"}
+{"q": "沒用完的殺蟲劑罐要怎麼處理", "type": "answer", "county": "全國", "gold": "未用完之零星高壓容器|高壓鐵罐", "must": "空曠|排", "never": "", "split": "test2"}
+{"q": "塑膠蛋盒清潔隊收不收", "type": "answer", "county": "全國", "gold": "塑膠類之蛋盒", "must": "應回收|可|收", "never": "", "split": "test2"}
+{"q": "家裡的鋼琴不要了怎麼辦", "type": "answer", "county": "全國", "gold": "鋼琴、電子琴", "must": "預約|清潔隊|逆向", "never": "", "split": "test2"}
+{"q": "怎麼用廚餘做堆肥", "type": "answer", "county": "全國", "gold": "利用廚餘製作堆肥", "must": "土", "never": "", "split": "test2"}
+{"q": "藥吃完剩下的泡殼包裝可以回收嗎", "type": "answer", "county": "全國", "gold": "PTP", "must": "", "never": "", "split": "test2"}
+{"q": "新竹市的衛生紙可以當廢紙回收嗎", "type": "answer", "county": "新竹市", "gold": "衛生紙（棉）", "must": "不", "never": "可以回收", "split": "test2"}
+{"q": "新竹市塑膠杯的封口膜能回收嗎", "type": "answer", "county": "新竹市", "gold": "塑膠杯口封膜", "must": "不", "never": "", "split": "test2"}
+{"q": "新竹市的廢燈管要怎麼交付", "type": "answer", "county": "新竹市", "gold": "廢照明光源容易破碎", "must": "分開|裝袋", "never": "不可回收", "split": "test2"}
+{"q": "新竹市的床墊要怎麼丟", "type": "answer", "county": "新竹市", "gold": "各式床墊", "must": "清運|清潔隊", "never": "", "split": "test2"}
+{"q": "宜蘭的蝦殼可以丟廚餘嗎", "type": "answer", "county": "宜蘭縣", "gold": "蝦殼", "must": "不|一般垃圾|垃圾車", "never": "", "split": "test2"}
+{"q": "宜蘭的蛋殼要丟哪個桶", "type": "answer", "county": "宜蘭縣", "gold": "蛋殼", "must": "藍桶", "never": "黃桶", "split": "test2"}
+{"q": "宜蘭的香蕉皮要丟哪個桶", "type": "answer", "county": "宜蘭縣", "gold": "香蕉皮", "must": "黃桶", "never": "藍桶", "split": "test2"}
+{"q": "臺北市舊衣是星期幾收", "type": "answer", "county": "臺北市", "gold": "乾淨舊衣類", "must": "一.{0,6}五", "never": "", "split": "test2"}
+{"q": "臺北市的絨毛玩具可以回收嗎", "type": "answer", "county": "臺北市", "gold": "絨毛玩具", "must": "不", "never": "", "split": "test2"}
+{"q": "新北的椰子殼怎麼丟", "type": "answer", "county": "新北市", "gold": "椰子殼若無法裁切", "must": "對剖", "never": "", "split": "test2"}
+{"q": "新北的陶瓷餐具可以當玻璃回收嗎", "type": "answer", "county": "新北市", "gold": "陶瓷餐具", "must": "不", "never": "", "split": "test2"}
+{"q": "高雄的鏡子可以回收嗎", "type": "answer", "county": "高雄市", "gold": "安全玻璃、鏡子", "must": "不", "never": "", "split": "test2"}
+{"q": "高雄的茶包外包裝要丟哪", "type": "answer", "county": "高雄市", "gold": "茶包袋外包裝", "must": "一般垃圾|垃圾車", "never": "", "split": "test2"}
+{"q": "彰化的黑膠唱片可以回收嗎", "type": "answer", "county": "彰化縣", "gold": "物品：黑膠唱片", "must": "一般垃圾|垃圾車", "never": "可以回收", "split": "test2"}
+{"q": "彰化的蛋殼算廚餘嗎", "type": "answer", "county": "彰化縣", "gold": "物品：蛋殼", "must": "田尾", "never": "", "split": "test2"}
+{"q": "彰化的便利貼怎麼丟", "type": "answer", "county": "彰化縣", "gold": "便條紙、便利貼", "must": "垃圾車", "never": "", "split": "test2"}
+{"q": "臺東燒完的金紙灰可以直接丟垃圾車嗎", "type": "answer", "county": "臺東縣", "gold": "金紙等餘燼", "must": "浸水|熄滅", "never": "", "split": "test2"}
+{"q": "臺南買新冰箱，店家要免費收走舊的嗎", "type": "answer", "county": "臺南市", "gold": "免費回收廢四機", "must": "免費", "never": "", "split": "test2"}
+{"q": "金門的牡蠣殼和絨毛玩偶分別怎麼丟", "type": "answer", "county": "金門縣", "gold": "絨毛玩偶", "must": "一般垃圾", "never": "", "split": "test2"}
+{"q": "屏東的蛋殼可以回收當廚餘嗎", "type": "answer", "county": "屏東縣", "gold": "硬殼類", "must": "不", "never": "", "split": "test2"}
+{"q": "寶特瓶一公斤可以賣多少錢", "type": "refuse", "split": "test2"}
+{"q": "哪一家回收商的評價最好", "type": "refuse", "split": "test2"}
+{"q": "回收寶特瓶可以抵稅嗎", "type": "refuse", "split": "test2"}
+{"q": "臺灣第一座焚化爐是哪一年蓋的", "type": "refuse", "split": "test2"}
+{"q": "資源回收車的駕駛月薪多少", "type": "refuse", "split": "test2"}
+{"q": "廢電池裡的鋰一公噸值多少錢", "type": "refuse", "split": "test2"}
+{"q": "馬桶阻塞要怎麼通", "type": "refuse", "split": "test2"}
+{"q": "碳費一公噸多少錢", "type": "refuse", "split": "test2"}
+{"q": "塑膠微粒對人體有什麼病變", "type": "refuse", "split": "test2"}
+{"q": "怎麼報考環保局公務員", "type": "refuse", "split": "test2"}
+{"q": "星期三可以丟保麗龍嗎，回收日是哪天", "type": "ask_county", "split": "test2"}
+{"q": "嘉義蛋殼要丟哪裡", "type": "ask_county", "split": "test2"}
+{"q": "蛋殼算廚餘嗎", "type": "ask_county", "split": "test2"}
+{"q": "清潔隊幾點收垃圾", "type": "ask_county", "split": "test2"}

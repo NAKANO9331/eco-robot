@@ -1,0 +1,62 @@
+{"q": "高雄的魚缸可以當玻璃容器回收嗎", "type": "answer", "county": "高雄市", "gold": "魚缸", "split": "test3"}
+{"q": "高雄的玻璃杯要怎麼處理", "type": "answer", "county": "高雄市", "gold": "玻璃杯、玻璃碗", "split": "test3"}
+{"q": "高雄的粽葉要丟哪裡", "type": "answer", "county": "高雄市", "gold": "粽葉為一般垃圾", "split": "test3"}
+{"q": "高雄的內衣褲可以回收嗎", "type": "answer", "county": "高雄市", "gold": "內衣褲", "split": "test3"}
+{"q": "高雄的廢腳踏車可以回收嗎", "type": "answer", "county": "高雄市", "gold": "廢腳踏車", "split": "test3"}
+{"q": "高雄的木製音箱能回收嗎", "type": "answer", "county": "高雄市", "gold": "木製音箱", "split": "test3"}
+{"q": "臺東沒放完的鞭炮要怎麼丟", "type": "answer", "county": "臺東縣", "gold": "未燃燒過的炮竹", "split": "test3"}
+{"q": "臺東的彈簧床要怎麼丟", "type": "answer", "county": "臺東縣", "gold": "彈簧床", "split": "test3"}
+{"q": "臺東的行動電源可以丟垃圾車嗎", "type": "answer", "county": "臺東縣", "gold": "行動電源應做好", "split": "test3"}
+{"q": "新北的打火機要怎麼丟", "type": "answer", "county": "新北市", "gold": "打火機", "split": "test3"}
+{"q": "新北的網路線可以回收嗎", "type": "answer", "county": "新北市", "gold": "網路線一般垃圾", "split": "test3"}
+{"q": "新北的保險箱可以回收嗎", "type": "answer", "county": "新北市", "gold": "保險箱有水泥", "split": "test3"}
+{"q": "新北的美工刀片怎麼丟", "type": "answer", "county": "新北市", "gold": "美工刀片", "split": "test3"}
+{"q": "新竹市的手錶電池或乾電池要怎麼交付", "type": "answer", "county": "新竹市", "gold": "廢電池", "split": "test3"}
+{"q": "新竹市的滅火器要找誰處理", "type": "answer", "county": "新竹市", "gold": "滅火器：請洽", "split": "test3"}
+{"q": "新竹市的鏡子能回收嗎", "type": "answer", "county": "新竹市", "gold": "隔熱玻璃、防火玻璃、鏡子", "split": "test3"}
+{"q": "新竹市的鋼琴怎麼丟", "type": "answer", "county": "新竹市", "gold": "鋼琴、風琴", "split": "test3"}
+{"q": "新竹市的舊輪椅怎麼處理", "type": "answer", "county": "新竹市", "gold": "輪椅", "split": "test3"}
+{"q": "宜蘭的豬骨頭可以當廚餘嗎", "type": "answer", "county": "宜蘭縣", "gold": "豬骨", "split": "test3"}
+{"q": "宜蘭的茶葉渣要丟什麼桶", "type": "answer", "county": "宜蘭縣", "gold": "茶葉渣", "split": "test3"}
+{"q": "宜蘭的柚子皮丟哪一桶", "type": "answer", "county": "宜蘭縣", "gold": "柚子皮", "split": "test3"}
+{"q": "臺北市的廚餘星期幾收", "type": "answer", "county": "臺北市", "gold": "廚餘類", "split": "test3"}
+{"q": "臺北市的榴槤殼可以混在廚餘裡嗎", "type": "answer", "county": "臺北市", "gold": "榴槤殼請勿", "split": "test3"}
+{"q": "臺北市塑膠袋是星期幾回收", "type": "answer", "county": "臺北市", "gold": "塑膠袋類", "split": "test3"}
+{"q": "臺北市的舊書超過兩百本怎麼辦", "type": "answer", "county": "臺北市", "gold": "200本以上", "split": "test3"}
+{"q": "彰化的口香糖要丟哪", "type": "answer", "county": "彰化縣", "gold": "物品：口香糖", "split": "test3"}
+{"q": "彰化的榴槤殼算廚餘嗎", "type": "answer", "county": "彰化縣", "gold": "物品：榴槤殼", "split": "test3"}
+{"q": "彰化拜拜的香灰怎麼處理", "type": "answer", "county": "彰化縣", "gold": "香灰和香腳", "split": "test3"}
+{"q": "彰化的夾鏈袋可以回收嗎", "type": "answer", "county": "彰化縣", "gold": "物品：夾鏈袋", "split": "test3"}
+{"q": "金門的玻璃瓶要先分類嗎", "type": "answer", "county": "金門縣", "gold": "玻璃容器分色", "split": "test3"}
+{"q": "金門的陶瓷碗要丟哪", "type": "answer", "county": "金門縣", "gold": "陶瓷物品", "split": "test3"}
+{"q": "嘉義市的電子發票可以回收嗎", "type": "answer", "county": "嘉義市", "gold": "電子發票", "split": "test3"}
+{"q": "屏東的鳳梨頭可以當廚餘嗎", "type": "answer", "county": "屏東縣", "gold": "鳳梨頭", "split": "test3"}
+{"q": "臺中的水銀溫度計怎麼回收", "type": "answer", "county": "臺中市", "gold": "水銀體溫計", "split": "test3"}
+{"q": "臺中的生豬肉可以丟廚餘桶嗎", "type": "answer", "county": "臺中市", "gold": "生豬肉", "split": "test3"}
+{"q": "護貝過的紙可以回收嗎", "type": "answer", "county": "全國", "gold": "護貝", "split": "test3"}
+{"q": "陶瓷碗可以當玻璃回收嗎", "type": "answer", "county": "全國", "gold": "陶瓷", "split": "test3"}
+{"q": "安全帽可以回收嗎", "type": "answer", "county": "全國", "gold": "安全帽", "split": "test3"}
+{"q": "保鮮膜可以回收嗎", "type": "answer", "county": "全國", "gold": "保鮮膜", "split": "test3"}
+{"q": "吸管可以回收嗎", "type": "answer", "county": "全國", "gold": "吸管", "split": "test3"}
+{"q": "燈泡是不是公告應回收的項目", "type": "answer", "county": "全國", "gold": "照明光源", "split": "test3"}
+{"q": "行李箱可以回收嗎", "type": "answer", "county": "全國", "gold": "行李箱", "split": "test3"}
+{"q": "冰淇淋的紙盒算紙容器嗎", "type": "answer", "county": "全國", "gold": "紙容器", "split": "test3"}
+{"q": "環境教育基金的錢從哪裡來", "type": "answer", "county": "全國", "gold": "基金孳息|環境教育基金，其來源", "split": "test3"}
+{"q": "撿寶特瓶對身體有什麼好處", "type": "refuse", "split": "test3"}
+{"q": "為什麼機器人要撿寶特瓶", "type": "refuse", "split": "test3"}
+{"q": "寶特瓶可以重複裝熱水嗎", "type": "refuse", "split": "test3"}
+{"q": "寶特瓶是誰發明的", "type": "refuse", "split": "test3"}
+{"q": "高雄的回收場幾點關門", "type": "refuse", "split": "test3"}
+{"q": "臺北市撿到錢包要交給誰", "type": "refuse", "split": "test3"}
+{"q": "回收車的柴油多少錢", "type": "refuse", "split": "test3"}
+{"q": "塑膠袋要多久才會分解", "type": "refuse", "split": "test3"}
+{"q": "機器手臂最重可以拿多少公斤", "type": "refuse", "split": "test3"}
+{"q": "廢電池可以在家充電再用嗎", "type": "refuse", "split": "test3"}
+{"q": "垃圾分類比賽怎麼報名", "type": "refuse", "split": "test3"}
+{"q": "彰化的環保局長是誰", "type": "refuse", "split": "test3"}
+{"q": "寶特瓶可以做成花盆嗎怎麼做", "type": "refuse", "split": "test3"}
+{"q": "新北市的垃圾袋一個多少錢", "type": "refuse", "split": "test3"}
+{"q": "粽葉要丟廚餘桶嗎", "type": "ask_county", "split": "test3"}
+{"q": "茶葉渣算廚餘嗎", "type": "ask_county", "split": "test3"}
+{"q": "新竹的鏡子可以回收嗎", "type": "ask_county", "split": "test3"}
+{"q": "我家的回收日是星期幾", "type": "ask_county", "split": "test3"}

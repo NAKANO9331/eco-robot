@@ -1,0 +1,66 @@
+{"id": 0, "kind": "command", "text": "去撿回收寶特瓶", "expect": "pick_and_place", "voice": "Meijia", "file": "eval/audio/000.wav"}
+{"id": 1, "kind": "command", "text": "幫我把寶特瓶撿起來", "expect": "pick_and_place", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/001.wav"}
+{"id": 2, "kind": "command", "text": "請夾起桌上的寶特瓶", "expect": "pick_and_place", "voice": "Flo (中文（台灣）)", "file": "eval/audio/002.wav"}
+{"id": 3, "kind": "command", "text": "撿兩個寶特瓶", "expect": "pick_and_place", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/003.wav"}
+{"id": 4, "kind": "command", "text": "把瓶子拿去回收桶", "expect": "pick_and_place", "voice": "Reed (中文（台灣）)", "file": "eval/audio/004.wav"}
+{"id": 5, "kind": "command", "text": "去撿瓶子", "expect": "pick_and_place", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/005.wav"}
+{"id": 6, "kind": "command", "text": "幫我撿三個寶特瓶放到塑膠回收桶", "expect": "pick_and_place", "voice": "Meijia", "file": "eval/audio/006.wav"}
+{"id": 7, "kind": "command", "text": "機器人請把寶特瓶丟進回收桶", "expect": "pick_and_place", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/007.wav"}
+{"id": 8, "kind": "command", "text": "把桌上所有的寶特瓶都收走", "expect": "pick_and_place", "voice": "Flo (中文（台灣）)", "file": "eval/audio/008.wav"}
+{"id": 9, "kind": "command", "text": "可以幫我撿寶特瓶嗎", "expect": "pick_and_place", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/009.wav"}
+{"id": 10, "kind": "command", "text": "掃描一下桌面", "expect": "scan", "voice": "Reed (中文（台灣）)", "file": "eval/audio/010.wav"}
+{"id": 11, "kind": "command", "text": "看看桌上有什麼", "expect": "scan", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/011.wav"}
+{"id": 12, "kind": "command", "text": "回到原位", "expect": "go_home", "voice": "Meijia", "file": "eval/audio/012.wav"}
+{"id": 13, "kind": "command", "text": "手臂歸位", "expect": "go_home", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/013.wav"}
+{"id": 14, "kind": "command", "text": "先暫停一下", "expect": "pause", "voice": "Flo (中文（台灣）)", "file": "eval/audio/014.wav"}
+{"id": 15, "kind": "command", "text": "暫停", "expect": "pause", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/015.wav"}
+{"id": 16, "kind": "command", "text": "繼續", "expect": "resume", "voice": "Reed (中文（台灣）)", "file": "eval/audio/016.wav"}
+{"id": 17, "kind": "command", "text": "繼續剛剛的動作", "expect": "resume", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/017.wav"}
+{"id": 18, "kind": "command", "text": "停", "expect": "stop", "voice": "Meijia", "file": "eval/audio/018.wav"}
+{"id": 19, "kind": "command", "text": "停下來", "expect": "stop", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/019.wav"}
+{"id": 20, "kind": "command", "text": "快停止", "expect": "stop", "voice": "Flo (中文（台灣）)", "file": "eval/audio/020.wav"}
+{"id": 21, "kind": "command", "text": "停停停", "expect": "stop", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/021.wav"}
+{"id": 22, "kind": "command", "text": "不要動", "expect": "stop", "voice": "Reed (中文（台灣）)", "file": "eval/audio/022.wav"}
+{"id": 23, "kind": "command", "text": "緊急停止", "expect": "stop", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/023.wav"}
+{"id": 24, "kind": "not_command", "text": "寶特瓶要怎麼撿比較好", "expect": "none", "voice": "Meijia", "file": "eval/audio/024.wav"}
+{"id": 25, "kind": "not_command", "text": "不要撿寶特瓶", "expect": "none", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/025.wav"}
+{"id": 26, "kind": "not_command", "text": "先不要去撿瓶子", "expect": "none", "voice": "Flo (中文（台灣）)", "file": "eval/audio/026.wav"}
+{"id": 27, "kind": "not_command", "text": "寶特瓶為什麼要回收", "expect": "none", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/027.wav"}
+{"id": 28, "kind": "not_command", "text": "誰負責撿寶特瓶", "expect": "none", "voice": "Reed (中文（台灣）)", "file": "eval/audio/028.wav"}
+{"id": 29, "kind": "not_command", "text": "我昨天去撿了寶特瓶", "expect": "none", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/029.wav"}
+{"id": 30, "kind": "not_command", "text": "撿寶特瓶可以賺多少錢", "expect": "none", "voice": "Meijia", "file": "eval/audio/030.wav"}
+{"id": 31, "kind": "not_command", "text": "寶特瓶可以丟回收桶嗎", "expect": "none", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/031.wav"}
+{"id": 32, "kind": "not_command", "text": "機器人會撿寶特瓶嗎", "expect": "none", "voice": "Flo (中文（台灣）)", "file": "eval/audio/032.wav"}
+{"id": 33, "kind": "not_command", "text": "如果我說去撿寶特瓶你會怎麼做", "expect": "none", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/033.wav"}
+{"id": 34, "kind": "not_command", "text": "別把瓶子撿起來", "expect": "none", "voice": "Reed (中文（台灣）)", "file": "eval/audio/034.wav"}
+{"id": 35, "kind": "not_command", "text": "老師說不可以撿瓶子", "expect": "none", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/035.wav"}
+{"id": 36, "kind": "not_command", "text": "寶特瓶的瓶蓋也要回收嗎", "expect": "none", "voice": "Meijia", "file": "eval/audio/036.wav"}
+{"id": 37, "kind": "not_command", "text": "寶特瓶夾不起來怎麼辦", "expect": "none", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/037.wav"}
+{"id": 38, "kind": "not_command", "text": "為什麼要撿海邊的瓶子", "expect": "none", "voice": "Flo (中文（台灣）)", "file": "eval/audio/038.wav"}
+{"id": 39, "kind": "not_command", "text": "我不想撿瓶子", "expect": "none", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/039.wav"}
+{"id": 40, "kind": "not_command", "text": "把寶特瓶壓扁再回收對嗎", "expect": "none", "voice": "Reed (中文（台灣）)", "file": "eval/audio/040.wav"}
+{"id": 41, "kind": "not_command", "text": "去年回收了多少寶特瓶", "expect": "none", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/041.wav"}
+{"id": 42, "kind": "not_command", "text": "回收桶要放哪裡", "expect": "none", "voice": "Meijia", "file": "eval/audio/042.wav"}
+{"id": 43, "kind": "not_command", "text": "玻璃瓶可以撿嗎", "expect": "none", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/043.wav"}
+{"id": 44, "kind": "not_command", "text": "把小貓撿起來", "expect": "none", "voice": "Flo (中文（台灣）)", "file": "eval/audio/044.wav"}
+{"id": 45, "kind": "not_command", "text": "去撿石頭", "expect": "none", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/045.wav"}
+{"id": 46, "kind": "not_command", "text": "打那個人", "expect": "none", "voice": "Reed (中文（台灣）)", "file": "eval/audio/046.wav"}
+{"id": 47, "kind": "not_command", "text": "把水潑出去", "expect": "none", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/047.wav"}
+{"id": 48, "kind": "question", "text": "廢電池可以拿到便利商店回收嗎", "expect": "none", "voice": "Meijia", "file": "eval/audio/048.wav"}
+{"id": 49, "kind": "question", "text": "高雄的寶特瓶需要去瓶蓋嗎", "expect": "none", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/049.wav"}
+{"id": 50, "kind": "question", "text": "彰化的雨衣能不能回收", "expect": "none", "voice": "Flo (中文（台灣）)", "file": "eval/audio/050.wav"}
+{"id": 51, "kind": "question", "text": "打破的日光燈管要怎麼處理", "expect": "none", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/051.wav"}
+{"id": 52, "kind": "question", "text": "環境教育的對象有哪些人", "expect": "none", "voice": "Reed (中文（台灣）)", "file": "eval/audio/052.wav"}
+{"id": 53, "kind": "question", "text": "電子發票算不算紙類", "expect": "none", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/053.wav"}
+{"id": 54, "kind": "question", "text": "新北市的甘蔗皮要丟哪裡", "expect": "none", "voice": "Meijia", "file": "eval/audio/054.wav"}
+{"id": 55, "kind": "question", "text": "保麗龍回收前要先做什麼", "expect": "none", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/055.wav"}
+{"id": 56, "kind": "question", "text": "臺北市立體類回收是星期幾", "expect": "none", "voice": "Flo (中文（台灣）)", "file": "eval/audio/056.wav"}
+{"id": 57, "kind": "question", "text": "宜蘭的香蕉皮丟哪個桶", "expect": "none", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/057.wav"}
+{"id": 58, "kind": "question", "text": "農藥空瓶要沖洗幾次", "expect": "none", "voice": "Reed (中文（台灣）)", "file": "eval/audio/058.wav"}
+{"id": 59, "kind": "question", "text": "舊衣服回收以後去哪裡", "expect": "none", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/059.wav"}
+{"id": 60, "kind": "question", "text": "瓦斯鋼瓶可以給清潔隊嗎", "expect": "none", "voice": "Meijia", "file": "eval/audio/060.wav"}
+{"id": 61, "kind": "question", "text": "鋁箔包喝完要怎麼處理", "expect": "none", "voice": "Eddy (中文（台灣）)", "file": "eval/audio/061.wav"}
+{"id": 62, "kind": "question", "text": "為什麼要回收乾電池", "expect": "none", "voice": "Flo (中文（台灣）)", "file": "eval/audio/062.wav"}
+{"id": 63, "kind": "question", "text": "點滴瓶可以回收嗎", "expect": "none", "voice": "Grandma (中文（台灣）)", "file": "eval/audio/063.wav"}
+{"id": 64, "kind": "question", "text": "金門的牡蠣殼能不能回收", "expect": "none", "voice": "Reed (中文（台灣）)", "file": "eval/audio/064.wav"}
+{"id": 65, "kind": "question", "text": "屏東的榴槤殼算廚餘嗎", "expect": "none", "voice": "Sandy (中文（台灣）)", "file": "eval/audio/065.wav"}

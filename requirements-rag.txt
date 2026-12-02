@@ -1,0 +1,6 @@
+sentence-transformers==6.3.0
+mlx-lm==0.32.2
+mlx-whisper
+sounddevice
+soundfile
+pytest
