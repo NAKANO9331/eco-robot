@@ -27,3 +27,4 @@ eval/results/
 docs/
 data/
 eval/frozen/
+!README.md
