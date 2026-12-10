@@ -1,30 +1,37 @@
-# 環境與暫存
+# ---------- 環境與暫存
 .venv/
-.venv-rag/
 __pycache__/
+*.egg-info/
 .pytest_cache/
+.ruff_cache/
 .DS_Store
 *.log
 ~$*
 
-# 資料：環境部網站宣告「不得再授權」，只公開程式與網址；請用 scripts/ 自行下載重建
-data/raw/
-data/processed/corpus.jsonl
-data/county_transcripts.json
-rag/index/
+# ---------- 執行輸出
+out/
 
-# 錄音：真人錄音屬個人資料；合成語音可用 eval/tools/make_voice_set*.py 重建
+# ---------- 外部執行檔（llama.cpp Windows 版，見 README「安裝」）
+third_party/
+
+# ---------- 資料：環境部網站宣告「不得再授權」，只公開程式與網址；請用 scripts/data 自行下載重建（沿用原專案：data/ 整個不入庫）
+data/
+
+# ---------- 分類模型：訓練資料與權重（scripts/train 重建）
+datasets/
+weights/
+
+# ---------- 錄音：真人錄音屬個人資料；合成語音可用 scripts/eval/make_voice_set*.py 重建
 eval/audio/
 eval/audio2/
 eval/audio_human/
 
-# 測試輸出（含資料原文與模型回答）；摘要見 docs/
+# ---------- 測試輸出（含資料原文與模型回答）；摘要見 docs/
 eval/results/
 
-# 只上傳程式：文件、計劃書、說明、資料清單與凍結紀錄都不入庫
+# ---------- 只上傳程式：文件、計劃書、資料清單與凍結紀錄都不入庫（沿用原專案規定）
 *.md
 *.docx
 docs/
-data/
 eval/frozen/
 !README.md

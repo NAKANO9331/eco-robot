@@ -1,8 +1,0 @@
-{
- "top_k": 4,
- "pool": 20,
- "rrf_w": 100,
- "county_bonus": 4,
- "item_bonus": 6,
- "max_tokens": 220
-}

@@ -1,0 +1,60 @@
+{"q": "彰化的橡皮筋要丟哪裡", "type": "answer", "county": "彰化縣", "gold": "橡皮筋", "split": "test5"}
+{"q": "彰化拜拜用的點香器可以回收嗎", "type": "answer", "county": "彰化縣", "gold": "點香器", "split": "test5"}
+{"q": "彰化買水果的網袋要怎麼丟", "type": "answer", "county": "彰化縣", "gold": "蔬果網袋", "split": "test5"}
+{"q": "彰化吃剩的芒果籽算廚餘嗎", "type": "answer", "county": "彰化縣", "gold": "芒果籽", "split": "test5"}
+{"q": "彰化的雨傘壞掉了要怎麼丟", "type": "answer", "county": "彰化縣", "gold": "雨傘", "split": "test5"}
+{"q": "彰化用過的免洗筷可以回收嗎", "type": "answer", "county": "彰化縣", "gold": "免洗筷", "split": "test5"}
+{"q": "彰化的牛奶盒要怎麼回收", "type": "answer", "county": "彰化縣", "gold": "牛奶盒", "split": "test5"}
+{"q": "彰化的舊電風扇可以給清潔隊嗎", "type": "answer", "county": "彰化縣", "gold": "電風扇", "split": "test5"}
+{"q": "彰化的牙膏軟管可以回收嗎", "type": "answer", "county": "彰化縣", "gold": "牙膏", "split": "test5"}
+{"q": "彰化的鋁箔紙可以回收嗎", "type": "answer", "county": "彰化縣", "gold": "鋁箔紙", "split": "test5"}
+{"q": "彰化的舊書包要丟哪", "type": "answer", "county": "彰化縣", "gold": "書包", "split": "test5"}
+{"q": "彰化的充電線壞了怎麼處理", "type": "answer", "county": "彰化縣", "gold": "充電線", "split": "test5"}
+{"q": "彰化的延長線可以回收嗎", "type": "answer", "county": "彰化縣", "gold": "延長線", "split": "test5"}
+{"q": "彰化的烤箱壞了要怎麼丟", "type": "answer", "county": "彰化縣", "gold": "烤箱", "split": "test5"}
+{"q": "彰化的紙尿布可以回收嗎", "type": "answer", "county": "彰化縣", "gold": "紙尿布", "split": "test5"}
+{"q": "雷射印表機的碳粉匣可以回收嗎", "type": "answer", "county": "全國", "gold": "碳粉匣", "split": "test5"}
+{"q": "腳踏車的內胎要回收嗎", "type": "answer", "county": "全國", "gold": "內胎", "split": "test5"}
+{"q": "中藥的容器可以回收嗎", "type": "answer", "county": "全國", "gold": "中藥", "split": "test5"}
+{"q": "舊手機和充電器要怎麼回收", "type": "answer", "county": "全國", "gold": "行動電話", "split": "test5"}
+{"q": "廢紙要怎麼回收", "type": "answer", "county": "全國", "gold": "廢紙", "split": "test5"}
+{"q": "微波爐壞掉要怎麼處理", "type": "answer", "county": "全國", "gold": "微波爐", "split": "test5"}
+{"q": "化妝品瓶子裡面還有剩要怎麼回收", "type": "answer", "county": "全國", "gold": "化妝品", "split": "test5"}
+{"q": "舊電腦拆下來的硬碟可以單獨回收嗎", "type": "answer", "county": "全國", "gold": "硬碟", "split": "test5"}
+{"q": "哪些電池不能回收", "type": "answer", "county": "全國", "gold": "不接受回收", "split": "test5"}
+{"q": "廢乾電池回收以後會變成什麼", "type": "answer", "county": "全國", "gold": "再生", "split": "test5"}
+{"q": "新北的乾淨塑膠袋可以回收嗎", "type": "answer", "county": "新北市", "gold": "塑膠袋", "split": "test5"}
+{"q": "宜蘭的鋁箔包可以回收嗎", "type": "answer", "county": "宜蘭縣", "gold": "鋁箔包", "split": "test5"}
+{"q": "宜蘭的光碟片可以回收嗎", "type": "answer", "county": "宜蘭縣", "gold": "光碟", "split": "test5"}
+{"q": "高雄的筆記型電腦壞了可以回收嗎", "type": "answer", "county": "高雄市", "gold": "筆記型電腦", "split": "test5"}
+{"q": "大型家具搬不出去清潔隊會幫忙搬嗎", "type": "answer", "county": "全國", "gold": "大型家具", "split": "test5"}
+{"q": "我今天好累", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我肚子好餓喔", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "你喜歡吃什麼", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "你幾歲了", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "講一個笑話給我聽", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "唱一首歌好不好", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我們下課要去打球", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我數學考試考不好", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "好無聊喔", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我家的貓很可愛", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "明天要不要上學", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "老師說要交作業", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我想回家", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "你會不會跳舞", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "今天午餐吃什麼", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我最喜歡的顏色是藍色", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "一加一等於多少", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "你住在哪裡", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我好想睡覺", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "你是男生還是女生", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我們來玩猜拳", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "外面在下雨嗎", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "你可以陪我聊天嗎", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "剛剛那題我聽懂了", "type": "refuse", "cat": "chat", "split": "test5"}
+{"q": "我喜歡吃芒果", "type": "refuse", "cat": "near", "split": "test5"}
+{"q": "我的鉛筆不見了", "type": "refuse", "cat": "near", "split": "test5"}
+{"q": "我家有一台新的洗衣機", "type": "refuse", "cat": "near", "split": "test5"}
+{"q": "我昨天買了一個新書包", "type": "refuse", "cat": "near", "split": "test5"}
+{"q": "我想喝珍珠奶茶", "type": "refuse", "cat": "near", "split": "test5"}
+{"q": "我媽媽在用微波爐熱便當", "type": "refuse", "cat": "near", "split": "test5"}

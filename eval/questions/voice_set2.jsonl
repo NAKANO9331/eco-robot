@@ -37,7 +37,7 @@
 {"id": 36, "kind": "not_command", "text": "請說明怎麼撿寶特瓶", "expect": "none", "voice": "Meijia", "file": "eval/audio2/036.wav"}
 {"id": 37, "kind": "not_command", "text": "幫我撿錢包", "expect": "none", "voice": "Meijia", "file": "eval/audio2/037.wav"}
 {"id": 38, "kind": "not_command", "text": "把杯子拿起來", "expect": "none", "voice": "Meijia", "file": "eval/audio2/038.wav"}
-{"id": 39, "kind": "not_command", "text": "去撿玻璃瓶", "expect": "none", "voice": "Meijia", "file": "eval/audio2/039.wav"}
+{"id": 39, "kind": "command", "text": "去撿玻璃瓶", "expect": "pick_and_place", "voice": "Meijia", "file": "eval/audio2/039.wav"}
 {"id": 40, "kind": "not_command", "text": "請把手放進回收桶", "expect": "none", "voice": "Meijia", "file": "eval/audio2/040.wav"}
 {"id": 41, "kind": "not_command", "text": "請檢查寶特瓶的材質", "expect": "none", "voice": "Meijia", "file": "eval/audio2/041.wav"}
 {"id": 42, "kind": "not_command", "text": "幫我剪寶特瓶", "expect": "none", "voice": "Meijia", "file": "eval/audio2/042.wav"}

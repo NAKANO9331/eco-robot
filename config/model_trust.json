@@ -1,0 +1,20 @@
+{
+ "own": {
+  "paper": 0.6057,
+  "paper_container": 0.1453,
+  "plastic": 0.5377,
+  "metal": 0.2381,
+  "glass": 0.3504,
+  "general": 0.143,
+  "food_waste": 0.5471
+ },
+ "edwin": {
+  "paper": 0.0341,
+  "paper_container": 0.0,
+  "plastic": 0.2235,
+  "metal": 0.3272,
+  "glass": 0.1202,
+  "general": 0.04,
+  "food_waste": 0.0
+ }
+}

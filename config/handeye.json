@@ -1,0 +1,36 @@
+{
+ "說明": "Hand-eye 實機設定（Hand-eye 專案：D405 + 4 點手眼標定 + WLKATA Mirobot 直角座標）。座標單位 mm，都是 Mirobot 的直角座標系。數值沿用 Hand-eye/auto_pick_color.py；drop_zones 中除了紅綠藍原本的三格以外是預設值，請依回收桶實際擺放修改，並保持在 pick_area 之外（不然放進去的東西會被當成桌上的物體再撿一次）。",
+ "calib": "config/calibration/hand_eye_calib.npz",
+ "說明_camera": "D405 解析度。圖片積木頂面只有幾十個像素，用 1280x720 比 Hand-eye 原本的 640x480 清楚；手眼標定是相機 3D 座標，換解析度不必重新標定。",
+ "camera_size": [1280, 720],
+ "port": "COM4",
+ "speed": 2000,
+ "z_table": 42.8,
+ "min_height_mm": 8.0,
+ "pick_area": {"x": [110, 235], "y": [-70, 65], "z": [42.8, 140]},
+ "transit_z": 140.0,
+ "park": [140.0, 130.0, 180.0],
+ "orientation": {"a": 0, "b": 5, "c": 0},
+ "x_offset": 0.0,
+ "y_offset": 0.0,
+ "z_press_offset": -1.0,
+ "pump_hold_s": 1.0,
+ "block_height_mm": 20.0,
+ "drop_zones": {
+  "plastic": [150.0, 90.0, 64.8],
+  "paper": [180.0, 90.0, 64.8],
+  "metal": [210.0, 90.0, 64.8],
+  "paper_container": [150.0, -100.0, 64.8],
+  "glass": [190.0, -100.0, 64.8]
+ },
+ "說明_color": "color 偵測（測試用積木）：顏色 → 垃圾類別。預設紅＝塑膠類、綠＝紙類、藍＝金屬類，放置點和 Hand-eye 原本紅綠藍的位置相同。",
+ "color_classes": {"Red": "plastic", "Green": "paper", "Blue": "metal"},
+ "hsv": {
+  "Red": [[[0, 120, 70], [10, 255, 255]], [[170, 120, 70], [180, 255, 255]]],
+  "Green": [[[35, 80, 50], [85, 255, 255]]],
+  "Blue": [[[95, 100, 50], [135, 255, 255]]]
+ },
+ "color_area": [250, 15000],
+ "說明_block": "圖片積木（eco_robot.vision.blocks）：refs＝參考圖資料夾（<類別>/<物品名>_*.png）；size_mm＝頂面邊長範圍；inset＝拉正頂面時往內縮的比例；分數低於 min_score 或和第二名差不到 min_margin 就算看不清楚、不撿。",
+ "block": {"refs": "config/block_refs", "size_mm": [15, 60], "inset": 0.12, "min_score": 0.45, "min_margin": 0.05}
+}
