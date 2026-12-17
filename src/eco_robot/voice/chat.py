@@ -143,7 +143,10 @@ class Assistant:
             self.say(r); return "command", r
         self.say("我看一下桌面。")
         objs = self.arm.scan()
-        if objs is None:
+        if objs is None and getattr(self.arm, "last_scan_error", None) == "camera_moved":
+            from eco_robot.voice.arm_link import CAMERA_MOVED
+            r = CAMERA_MOVED
+        elif objs is None:
             r = "我現在沒辦法看桌面，請等一下再試。"
         else:
             from eco_robot.voice.arm_link import describe_scan
@@ -333,7 +336,7 @@ def main():
     ap.add_argument("--voice", default="Hanhan"); ap.add_argument("--ptt", action="store_true"); ap.add_argument("--device", type=int)
     ap.add_argument("--text", action="store_true", help="用鍵盤打字代替說話，機器人照樣出聲回答（不需麥克風）")
     ap.add_argument("--arm", choices=["sim", "photos", "dry", "real", "aruco-dry", "aruco"], help="接上分類手臂（見 eco_robot/voice/arm_link.py）")
-    ap.add_argument("--arm-detector", choices=["block", "yolo", "color"], default="block", help="dry／real：圖片積木、垃圾分類模型或 Hand-eye 顏色積木")
+    ap.add_argument("--arm-detector", choices=["block", "yolo", "color"], default="color", help="dry／real：顏色積木（預設，紅綠藍黑黃五色）、圖片積木或垃圾分類模型")
     ap.add_argument("--arm-source", help="dry：改用離線影像資料夾（eco_robot.vision.handeye 存的格式），不接相機")
     a = ap.parse_args()
     if sys.platform == "win32":  # 對話中不讓電腦睡眠（ES_CONTINUOUS | ES_SYSTEM_REQUIRED）

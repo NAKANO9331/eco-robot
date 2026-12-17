@@ -16,8 +16,10 @@ Hand-eye 相機偵測：D405 + 4 點手眼標定（E:/Hand-eye 專案）→ Miro
     python -m eco_robot.vision.handeye --source 資料夾       # 離線影像（save_frame 存的格式）
 """
 import argparse
+import dataclasses
 import glob
 import json
+import math
 import os
 import time
 
@@ -25,6 +27,7 @@ import cv2
 import numpy as np
 
 from eco_robot.paths import ROOT
+from eco_robot.vision import table
 
 CFG_JSON = os.path.join(ROOT, "config", "handeye.json")
 CLASS_ZH = {"paper": "紙類", "paper_container": "紙容器", "plastic": "塑膠類", "metal": "金屬類",
@@ -37,7 +40,7 @@ def load_config(path=CFG_JSON):
 
 
 def load_calib(path):
-    """hand_eye_calib.npz（Hand-eye/solve_calib.py 的輸出）：手臂(mm) = R @ 相機(mm) + t"""
+    """hand_eye_calib.npz（scripts/calibration/handeye/self_calib.py 的輸出）：手臂(mm) = R @ 相機(mm) + t"""
     if not os.path.isabs(path):
         path = os.path.join(ROOT, path)
     if not os.path.exists(path):
@@ -48,18 +51,40 @@ def load_calib(path):
 
 # ============================================================ 相機
 class Intrinsics:
-    """針孔模型（D405 彩色與深度同一顆感測器，出廠畸變係數為 0）。"""
+    """針孔模型（可選鏡頭畸變）。D405 深度鏡頭畸變為 0；彩色鏡頭有（inverse Brown-Conrady，k1 -0.054、k2 0.057、k3 -0.019），
+    但實測校正後標定沒有變好，相機目前照針孔用（見 D405）。
+    coeffs＝RealSense 的 [k1, k2, p1, p2, k3]，像素 → 去畸變的正規化座標（同 rs2_deproject_pixel_to_point）。"""
 
-    def __init__(self, width, height, fx, fy, ppx, ppy):
+    def __init__(self, width, height, fx, fy, ppx, ppy, coeffs=None):
         self.width, self.height = int(width), int(height)
         self.fx, self.fy, self.ppx, self.ppy = float(fx), float(fy), float(ppx), float(ppy)
+        self.coeffs = [float(c) for c in coeffs] if coeffs is not None and any(coeffs) else None
 
     def to_dict(self):
-        return dict(width=self.width, height=self.height, fx=self.fx, fy=self.fy, ppx=self.ppx, ppy=self.ppy)
+        d = dict(width=self.width, height=self.height, fx=self.fx, fy=self.fy, ppx=self.ppx, ppy=self.ppy)
+        if self.coeffs:
+            d["coeffs"] = self.coeffs
+        return d
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d["width"], d["height"], d["fx"], d["fy"], d["ppx"], d["ppy"])
+        return cls(d["width"], d["height"], d["fx"], d["fy"], d["ppx"], d["ppy"], d.get("coeffs"))
+
+    def normalize(self, u, v):
+        """像素 → 去畸變後的正規化座標 (x, y)（z = 1 的射線）。"""
+        x, y = (np.asarray(u, float) - self.ppx) / self.fx, (np.asarray(v, float) - self.ppy) / self.fy
+        if self.coeffs:
+            k1, k2, p1, p2, k3 = self.coeffs
+            r2 = x * x + y * y
+            f = 1 + k1 * r2 + k2 * r2 * r2 + k3 * r2 * r2 * r2
+            x, y = x * f + 2 * p1 * x * y + p2 * (r2 + 2 * x * x), y * f + 2 * p2 * x * y + p1 * (r2 + 2 * y * y)
+        return x, y
+
+    def rays(self, mask):
+        """遮罩裡每個像素的相機射線方向 (N, 3)（z = 1）。"""
+        v, u = np.nonzero(mask)
+        x, y = self.normalize(u, v)
+        return np.stack([x, y, np.ones(len(u))], 1)
 
     def cloud_mm(self, depth_m):
         """深度圖（公尺，0 = 沒有深度）→ 每個像素的相機座標 (H, W, 3) mm；沒有深度的為 NaN。"""
@@ -67,7 +92,8 @@ class Intrinsics:
         u, v = np.meshgrid(np.arange(w), np.arange(h))
         z = depth_m.astype(np.float64) * 1000.0
         z[(depth_m <= 0.1) | (depth_m >= 1.0)] = np.nan       # 同 Hand-eye：只用 10 cm～1 m
-        return np.dstack([(u - self.ppx) / self.fx * z, (v - self.ppy) / self.fy * z, z])
+        x, y = self.normalize(u, v)
+        return np.dstack([x * z, y * z, z])
 
 
 class D405:
@@ -84,6 +110,8 @@ class D405:
         self.align = rs.align(rs.stream.color)
         self.scale = prof.get_device().first_depth_sensor().get_depth_scale()
         i = prof.get_stream(rs.stream.color).as_video_stream_profile().get_intrinsics()
+        # 彩色鏡頭有畸變係數，但 2026-12-16 用 12 點標定照片比較：校正後殘差沒有變小（2.30 → 2.45 mm），
+        # 而且標定是用不校正的算出來的，兩邊要一致 → 照舊用針孔。Intrinsics 的 coeffs 留著，離線比較用。
         self.intr = Intrinsics(i.width, i.height, i.fx, i.fy, i.ppx, i.ppy)
         for _ in range(15):                                   # 等自動曝光穩定
             self.pipe.wait_for_frames()
@@ -148,7 +176,9 @@ def open_source(source=None, cfg=None):
 
 # ============================================================ 偵測
 class ColorDetector:
-    """Hand-eye 的 HSV 顏色積木。回傳和 model_zoo.Det 相同欄位的物件。"""
+    """Hand-eye 的 HSV 顏色積木。回傳和 model_zoo.Det 相同欄位的物件。
+    顏色只是初篩：定位時還要通過形狀檢查（HandEyeLocator.not_block）才算積木。"""
+    shape_check = True
 
     def __init__(self, cfg):
         self.ranges = {k: [(np.array(lo), np.array(hi)) for lo, hi in v] for k, v in cfg["hsv"].items()}
@@ -178,58 +208,201 @@ class ColorDetector:
 
 
 class HandEyeLocator:
-    """影像＋深度 → 手臂座標的物體清單。detector 有 predict(bgr) → [Det]。"""
+    """影像＋深度 → 手臂座標的物體清單。detector 有 predict(bgr) → [Det]。
+    高度一律量到「從深度找出的桌面平面」（vision/table.py），不靠座標紙或固定的桌面高度；
+    回報的 z ＝ 設定的手臂桌面高度 z_table ＋ 高出桌面的量。"""
 
     def __init__(self, detector, calib, cfg):
         self.det, (self.R, self.t), self.cfg = detector, calib, cfg
         self.area = cfg["pick_area"]
         self.block_h = cfg.get("block_height_mm") if getattr(detector, "classes", None) else None
+        # 遮罩含看得到的側面（顏色積木、分割模型）→ 扣側面偏差；圖片積木的遮罩是拉正的頂面（top_only），不用扣
+        self.block_size = None if getattr(detector, "top_only", False) else cfg.get("block_size_mm", 25.0)
+        self.check = bool(self.block_h) and getattr(detector, "shape_check", False)   # 顏色積木：要像一塊積木才算
+        self.plane, self.rejected, self.outside = None, [], []
 
     def to_robot(self, pts_cam_mm):
         return pts_cam_mm @ self.R.T + self.t
 
+    @staticmethod
+    def colored_top(px, sel, H, h_top, min_cover=0.5):
+        """頂面大半有顏色才用彩色遮罩定中心；頂面是白的（只有側面有顏色）時遮罩只剩側邊，中心會偏向看得到的那一側，
+        這時退回用頂面深度點。"""
+        if px is None or not px.any():
+            return False
+        top = sel & (H >= h_top - 5.0)
+        return top.sum() > 0 and (px & top).sum() >= min_cover * top.sum()
+
+    def cast(self, intr, mask, h):
+        """遮罩像素沿相機射線打到「離桌面 h mm」那一層 → 手臂座標 (N, 3)。比頂面深度點的中位數準（見 table.cast）。"""
+        return table.cast(self.plane, intr.rays(mask) @ self.R.T, h, origin=self.t)
+
     def in_area(self, x, y, z):
-        a = self.area
-        return a["x"][0] <= x <= a["x"][1] and a["y"][0] <= y <= a["y"][1] and a["z"][0] <= z <= a["z"][1]
+        return in_area(self.area, x, y, z)
+
+    def not_block(self, mask, top, h_top, H):
+        """顏色積木的形狀檢查：回傳不像積木的原因，像就回傳空字串。
+        綠色電源燈、背景的同色盒子、手臂上的顏色都會在這裡被擋掉。"""
+        g = self.cfg.get("block_check", {})
+        lo, hi = g.get("size_mm", [15.0, 40.0])
+        n = max(1, round(h_top / self.block_h))
+        tol = g.get("height_tol_mm", 7.0)
+        dh = h_top - n * self.block_h
+        if dh > tol or -dh > g.get("height_tol_low_mm", tol):        # 偏低可以多容許：黃色積木的深度量起來偏低
+            return f"高出桌面 {h_top:.0f} mm，不是積木的高度"
+        (_, _), (w, l), _ = cv2.minAreaRect(top[:, :2].astype(np.float32))
+        if max(w, l) < lo:
+            return f"太小（{max(w, l):.0f} mm），不是積木（可能是燈號或反光）"
+        if max(w, l) > hi:
+            return f"太大（{max(w, l):.0f} mm），不是一塊積木"
+        m8 = mask.astype(np.uint8)
+        ring = (cv2.dilate(m8, np.ones((31, 31), np.uint8)) > 0) & ~(cv2.dilate(m8, np.ones((9, 9), np.uint8)) > 0)
+        hr = H[ring]
+        hr = hr[np.isfinite(hr)]
+        if len(hr) >= 20 and (np.abs(hr) < 6.0).mean() < g.get("min_table_ring", 0.25):
+            return "周圍不是桌面，不是放在桌上的積木（可能是手臂或其他東西上的顏色）"
+        return ""
+
+    @staticmethod
+    def raised(H, min_h, max_h):
+        """高出桌面 min_h～max_h 的像素分成一塊一塊（連通區域）的標籤圖。
+        max_h 以上（手臂、吸盤管線）不算，免得手臂伸過積木上方時和積木連成一塊。"""
+        with np.errstate(invalid="ignore"):
+            up = ((H > min_h) & (H < max_h)).astype(np.uint8)
+        up = cv2.morphologyEx(up, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        return cv2.connectedComponents(up)[1]
+
+    @staticmethod
+    def whole_object(mask, lab, others=None):
+        """顏色只用來認「是哪一塊、什麼類別」：積木可能只有側面有顏色、頂面是白的，
+        所以物體範圍改用和顏色區域重疊最多的那一塊「高出桌面的區域」（含頂面）。
+        others：其他色塊的遮罩。兩塊不同色的積木靠在一起時高出桌面的區域會連成一塊
+        （2026-12-17 實機：放置格裡紅、綠兩塊被量成 64 mm），只留離自己的顏色比離別的顏色近的部分。"""
+        ids = lab[mask & (lab > 0)]
+        if ids.size < 10:
+            return mask
+        region = lab == np.bincount(ids).argmax()
+        if others is not None and (others & region).any():
+            d_me = cv2.distanceTransform((~mask).astype(np.uint8), cv2.DIST_L2, 3)
+            d_ot = cv2.distanceTransform((~others).astype(np.uint8), cv2.DIST_L2, 3)
+            region = region & (d_me <= d_ot) & ~others
+            region = region | mask
+        return region
 
     def locate(self, color, depth_m, intr):
-        cloud = intr.cloud_mm(depth_m)
+        P = self.to_robot(intr.cloud_mm(depth_m))                       # (H, W, 3) 手臂座標，沒有深度為 NaN
         zt, min_h = self.cfg["z_table"], self.cfg["min_height_mm"]
-        out = []
-        dets = self.det.predict(color, depth_m, intr) if getattr(self.det, "uses_depth", False) else self.det.predict(color)
-        for d in dets:
+        self.plane = table.fit_table_arm(P, zt) or table.flat(zt)
+        H = table.height(self.plane, P)                                 # 每個像素高出桌面多少（mm）
+        if getattr(self.det, "uses_depth", False):
+            self.det.plane = self.plane
+            dets = self.det.predict(color, depth_m, intr)
+        else:
+            dets = self.det.predict(color)
+        out, self.rejected, self.outside = [], [], []
+        lab = self.raised(H, min_h, self.area["z"][1] - zt + 10.0) if self.check else None
+        masks = [d.mask for d in dets]
+        for i, d in enumerate(dets):
+            px = d.mask                                                  # 偵測器原本的遮罩（彩色像素），定位中心用
+            if lab is not None and d.mask is not None:
+                rest = [m for j, m in enumerate(masks) if j != i and m is not None and dets[j].raw != d.raw]
+                ot = np.logical_or.reduce(rest) if rest else None
+                d = dataclasses.replace(d, mask=self.whole_object(d.mask, lab, ot))
             if d.mask is not None:
                 m = cv2.erode(d.mask.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=1).astype(bool)
             else:
                 x1, y1, x2, y2 = (int(round(float(v))) for v in d.box)
                 m = np.zeros(depth_m.shape, bool)
                 m[max(0, y1):y2, max(0, x1):x2] = True
-            pts = cloud[m]
-            pts = pts[np.isfinite(pts).all(1)]
+            sel = m & np.isfinite(H)
+            pts, h = P[sel], H[sel]
             o = dict(cls=d.cls, zh=CLASS_ZH.get(d.cls, d.cls), conf=float(d.conf), source=d.source, raw=d.raw,
                      box=[float(v) for v in d.box], depth_ok=False, suction=None, robot_mm=None,
                      center=[float("nan")] * 3, note="")
             if len(pts) >= 10:
-                pr = self.to_robot(pts)
-                pr = pr[pr[:, 2] > zt + min_h * 0.5]            # 只算高出桌面的部分（框裡的桌面不要）
+                keep = h > min_h * 0.5                                   # 只算高出桌面的部分（框裡的桌面不要）
+                pr, hh = pts[keep], h[keep]
                 if len(pr) >= 5:
-                    z_top = np.percentile(pr[:, 2], 80)            # 同 Hand-eye：80 百分位當頂面，往下 5 mm 內
-                    top = pr[pr[:, 2] >= z_top - 5.0]
-                    x, y, z = (float(v) for v in np.median(top, axis=0))
-                    if self.block_h:                               # 積木：依層數鎖定頂面高度（Hand-eye 的做法）
-                        z = zt + max(1, round((z - zt) / self.block_h)) * self.block_h
+                    h_top = float(np.percentile(hh, 80))                  # 同 Hand-eye：80 百分位當頂面，往下 5 mm 內
+                    top = pr[hh >= h_top - 5.0]
+                    if self.block_h:                                      # 積木：依層數鎖定頂面高度
+                        z = zt + max(1, round(h_top / self.block_h)) * self.block_h
+                    else:
+                        z = zt + h_top
+                    ctr = top                                             # 中心：彩色遮罩沿射線投到頂面高度（見 table.cast）
+                    x, y = (float(v) for v in np.median(ctr[:, :2], axis=0))
+                    if self.colored_top(px, sel, H, h_top):
+                        ctr = self.cast(intr, px, z - zt)
+                        x, y = (float(v) for v in np.median(ctr[:, :2], axis=0))
+                        if self.block_size:                           # 扣掉側面偏差（見 table.side_bias）
+                            x, y = (float(v) for v in table.side_corrected(
+                                self.plane, intr, ctr, z - zt, self.block_size, R=self.R, t=self.t)[:2])
                     o.update(depth_ok=True, robot_mm=[round(x, 1), round(y, 1), round(z, 1)],
-                             center=[x / 1000, y / 1000, (z + zt) / 2000])
-                    if z < zt + min_h:
+                             center=[x / 1000, y / 1000, (z + zt) / 2000], yaw_deg=top_yaw(ctr))
+                    # 角度也用彩色投影：深度點在 ~400 mm 雜訊大，2026-12-15 實機深度算 15.9°、彩色 65.2°，
+                    # 夾爪斜 45° 合上把積木推開；gripper.yaw0 也是用彩色投影量的，兩邊要同一種算法
+                    why = self.not_block(d.mask if d.mask is not None else m, top, h_top, H) if self.check else ""
+                    if why:
+                        self.rejected.append(dict(o, note=why))
+                        continue
+                    if h_top < min_h:
                         o["note"] = "太扁，吸盤吸不到"
                     elif not self.in_area(x, y, z):
                         o["note"] = "不在撿取區"
                     else:
                         o["suction"] = dict(x=x / 1000, y=y / 1000, z=z / 1000, flat=True)
+            if self.block_h and (not o["depth_ok"] or not self.in_area(*o["robot_mm"])):
+                if o["depth_ok"]:
+                    self.outside.append(o)        # 撿取區外的積木（例如已放進放置格的）：放置時用來判斷哪格滿了
+                continue  # 積木只看撿取區裡的：已放進放置區的、背景雜物都不算，也不會算成「吸不到」
             if not o["depth_ok"]:
                 o["note"] = "沒有深度（透明或太近）"
             out.append(o)
         return out
+
+
+def in_area(a, x, y, z=None):
+    """撿取區（手臂座標 mm）。可以是矩形（x、y 範圍），也可以是多邊形：
+    polygon＝範圍外框（例如整張墊子），exclude＝裡面要扣掉的多邊形（放置用的格子區：已分類好的積木不再撿），
+    reach＝離手臂底座的距離範圍（太遠夾不到）。z 給 None 就不檢查高度。"""
+    if "x" in a and not a["x"][0] <= x <= a["x"][1]:
+        return False
+    if "y" in a and not a["y"][0] <= y <= a["y"][1]:
+        return False
+    if z is not None and "z" in a and not a["z"][0] <= z <= a["z"][1]:
+        return False
+    if "reach" in a and not a["reach"][0] <= math.hypot(x, y) <= a["reach"][1]:
+        return False
+    inside = lambda poly: cv2.pointPolygonTest(np.asarray(poly, np.float32), (float(x), float(y)), False) >= 0
+    if "polygon" in a and not inside(a["polygon"]):
+        return False
+    return not any(inside(e) for e in a.get("exclude", []))
+
+
+def top_yaw(top_mm, min_pts=15):
+    """頂面的點（手臂座標 mm）→ 積木的邊和手臂 x 軸夾幾度（0～90，正方形每 90° 一樣）；點太少回傳 None。
+    夾爪要轉到和積木的邊平行才夾得進去（張開 35 mm，積木 25 mm，斜 45° 時對角線也是 35 mm）。"""
+    if len(top_mm) < min_pts:
+        return None
+    _, _, ang = cv2.minAreaRect(np.asarray(top_mm[:, :2], np.float32))
+    return round(float(ang) % 90.0, 1)
+
+
+def stable_objects(objs_a, objs_b, tol_mm=3.0):
+    """連拍兩張各自定位：位置（手臂座標）兩張差不到 tol_mm 的才算數。
+    拍照時有人的手、還在晃的東西會被剔除（2026-12-15 實機：放積木的手還在畫面裡，積木位置偏了 9 mm）。
+    回傳 (穩定的物體, 是否全部穩定)；沒有位置的物體照第一張保留。"""
+    out, all_ok = [], len(objs_a) == len(objs_b)
+    for o in objs_a:
+        p = o.get("robot_mm")
+        if not p:
+            out.append(o)
+            continue
+        if any(q.get("robot_mm") and math.dist(p[:2], q["robot_mm"][:2]) < tol_mm for q in objs_b):
+            out.append(o)
+        else:
+            all_ok = False
+    return out, all_ok
 
 
 def make_detector(kind, model="own+edwin", device=None, cfg=None):
@@ -246,8 +419,13 @@ def make_detector(kind, model="own+edwin", device=None, cfg=None):
     return load_detector(model, 0.35, device)
 
 
-def draw(color, objs):
+def draw(color, objs, rejected=()):
+    """綠框＝要撿的、橘框＝看到但不撿的、灰框＝顏色像但形狀不是積木（已略過）。"""
     vis = color.copy()
+    for o in rejected:
+        x1, y1, x2, y2 = (int(v) for v in o["box"])
+        cv2.rectangle(vis, (x1, y1), (x2, y2), (150, 150, 150), 1)
+        cv2.putText(vis, "skip", (x1, max(12, y1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (150, 150, 150), 1)
     for o in objs:
         x1, y1, x2, y2 = (int(v) for v in o["box"])
         c = (0, 200, 0) if o["suction"] else (0, 200, 255)
@@ -258,26 +436,33 @@ def draw(color, objs):
     return vis
 
 
-SYN_BLOCKS = [("Red", 160.0, -30.0), ("Green", 190.0, 10.0), ("Blue", 150.0, 30.0), ("Red", 200.0, -40.0)]
+SYN_BLOCKS = [("Red", 145.0, -215.0), ("Green", 125.0, -65.0), ("Blue", 255.0, 15.0), ("Red", 115.0, 80.0)]  # 撿取區內（離邊界 20 mm 以上）
 BGR = {"Red": (30, 30, 220), "Green": (40, 190, 40), "Blue": (200, 60, 20)}
 
 
-def synthetic_frame(calib, cfg, blocks=SYN_BLOCKS, size_mm=25.0, intr=None):
+def synthetic_frame(calib, cfg, blocks=SYN_BLOCKS, size_mm=25.0, intr=None, sides=False, yaw_deg=0.0):
     """用手眼標定反推出的假畫面：灰色桌面上放幾個 20 mm 高的彩色積木（測試沒有相機時的整條流程）。
-    每個像素的視線先和積木頂面（z = 桌面 + 20）求交點，落在積木範圍內就是積木，否則是桌面。"""
+    每個像素的視線先和積木頂面（z = 桌面 + 20）求交點，落在積木範圍內就是積木，否則是桌面。
+    blocks 的每一項是 (顏色, x, y) 或 (顏色, x, y, 離桌面的高度 mm)：後者是吸在吸盤上、懸空的積木（只畫頂面）。
+    sides=True：連看得到的側面也畫（疊很多層水平切片近似），像真的相機一樣側面也有顏色。
+    yaw_deg：每個積木的邊和手臂 x 軸夾幾度。"""
     R, t = calib
     intr = intr or Intrinsics(640, 480, 430.0, 430.0, 320.0, 240.0)
     u, v = np.meshgrid(np.arange(intr.width), np.arange(intr.height))
     ray = np.dstack([(u - intr.ppx) / intr.fx, (v - intr.ppy) / intr.fy, np.ones(u.shape)])   # z = 1
     rz = ray @ R[2]                                                    # 視線在手臂 z 方向的分量
-    zt, top = cfg["z_table"], cfg["z_table"] + cfg.get("block_height_mm", 20.0)
+    zt, bh = cfg["z_table"], cfg.get("block_height_mm", 20.0)
     depth = (zt - t[2]) / rz                                           # 和桌面的交點深度（mm）
     color = np.full((intr.height, intr.width, 3), 150, np.uint8)
-    d_top = (top - t[2]) / rz
-    p_top = (ray * d_top[..., None]) @ R.T + t
-    for name, bx, by in blocks:
-        m = (np.abs(p_top[..., 0] - bx) <= size_mm / 2) & (np.abs(p_top[..., 1] - by) <= size_mm / 2)
-        depth[m], color[m] = d_top[m], BGR[name]
+    ca, sa = np.cos(np.radians(yaw_deg)), np.sin(np.radians(yaw_deg))
+    for name, bx, by, *lift in blocks:
+        z0 = zt + (lift[0] if lift else 0.0)
+        for zh in (np.linspace(z0, z0 + bh, 21) if sides else [z0 + bh]):
+            d_top = (zh - t[2]) / rz
+            p_top = (ray * d_top[..., None]) @ R.T + t
+            qx, qy = p_top[..., 0] - bx, p_top[..., 1] - by
+            m = (np.abs(ca * qx + sa * qy) <= size_mm / 2) & (np.abs(-sa * qx + ca * qy) <= size_mm / 2) & (d_top < depth)
+            depth[m], color[m] = d_top[m], BGR.get(name, name) if isinstance(name, str) else name
     return color, (depth / 1000.0).astype(np.float32), intr
 
 

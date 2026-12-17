@@ -36,6 +36,28 @@ def normalize(t):
     return re.sub(r"[保寶宝][特得][瓶平評]|寶貼瓶", "寶特瓶", t)
 
 
+# 「看看桌上有什麼」：2026-12-17 實測「可以看看現在桌上有什麼垃圾嗎」「看看現在桌子上有什麼」被當成問答，放寬說法
+DESK = r"(桌面上?|桌子上?|桌上)"
+WHAT = r"(有什麼|有甚麼|有哪些|有啥|有沒有)(東西|垃圾|回收物|可回收物|資源回收物|積木)?"
+SCAN = re.compile(r"^(請|幫我|幫忙|麻煩|機器人|你)*((可以|能不能|可不可以|能)(請你|幫我)?)?(先)?(掃描|看看|看一看|看一下|檢查|查看|瞧瞧)(一下)?(現在)?%s(現在)?(%s)?(嗎|呢|吧)?$"
+                  r"|^(現在)?%s(現在)?%s(嗎|呢)?$" % (DESK, WHAT, DESK, WHAT))
+
+
+SCAN_LOOK = re.compile(r"看|瞧|掃描|檢查|查看|有什麼|有甚麼|有哪些|有沒有|有啥|有幾|有東西")
+SCAN_ASK = re.compile(r"怎麼|如何|為什麼|為何|要不要|丟|分類|處理|放哪|放到|放進|哪一類|哪類|哪個桶|算|屬於|回收嗎|可以回收|能回收|洗|撿|夾|拿")
+SCAN_GENERIC = re.compile(r"可回收物|資源回收物|回收物|垃圾|東西|積木|物品")
+
+
+def is_scan(t):
+    """「看桌上有什麼」的各種說法（「你現在看得到桌上有什麼垃圾嗎」）：提到桌子、有「看／有什麼」，
+    沒有點名物品，也不是在問怎麼丟、怎麼分類、要不要撿（那些交給問答或撿取指令）。"""
+    if SCAN.search(t):
+        return True
+    if not re.search(DESK, t) or not SCAN_LOOK.search(t) or SCAN_ASK.search(t):
+        return False
+    return not find_classes(SCAN_GENERIC.sub("", t))[0] and not re.search(NOT_PICK, t)
+
+
 def is_stop(t):
     """急停：寧可誤停也不漏停。暫停另計。"""
     t = normalize(t)
@@ -69,15 +91,17 @@ def parse(text):
         return {"intent": "stop", "needs_confirmation": False, "text": text}
     for pat, intent in ((r"^(請|先|你先|機器人)*暫停(一下)?$", "pause"), (r"^(請|機器人)*繼續(剛剛的)?(動作|工作|撿)?$", "resume"),
                         (r"^(請|機器人|手臂)*(回到)?(原位|歸位|回家|初始位置)$|^(請|機器人)*手臂歸位$", "go_home"),
-                        (r"^(請|幫我|機器人)*(掃描|看看|看一下|檢查)(一下)?(桌面|桌上)(有什麼|有甚麼|有哪些東西)?$", "scan")):
-        if re.search(pat, t):
+                        (is_scan, "scan")):
+        if (pat(t) if callable(pat) else re.search(pat, t)):
             return {"intent": intent, "needs_confirmation": intent in ("resume", "go_home"), "text": text}
     if SORT.match(t) and not re.search(NOT_PICK, t):
         return pick_command(PICKABLE, "可回收物", "all", text)
     t = re.sub(r"^(現在|那|那就|好)+(?=.)", "", t)
-    # 「有幾個寶特瓶就撿幾個」＝全部；「回收三個寶特瓶」＝撿（只認有數量的說法，「回收寶特瓶要洗嗎」不算）
+    # 「有幾個寶特瓶就撿幾個」＝全部；「回收三個寶特瓶」「幫我回收桌上所有可回收物」＝撿（只認有數量的說法，「回收寶特瓶要洗嗎」不算）
     t = re.sub(r"^(桌上|地上)?(有)?幾(個|支|瓶|罐)%s?(就|都)(撿|夾|拿)幾(個|支|瓶|罐)%s?$" % (OBJ, OBJ), lambda m: "撿全部" + (re.search(OBJ, m[0]) or ["寶特瓶"])[0], t)
-    t = re.sub(r"^(請|幫我|麻煩)?(去)?回收(?=([一二兩三四五1-5](個|支|瓶|罐)|全部的?|所有的?|這些|那些)%s)" % OBJ, r"\1撿", t)
+    t = re.sub(r"^(請|幫我|麻煩)?(去)?回收(?=(桌上的?|桌面上?的?)?([一二兩三四五1-5](個|支|瓶|罐)|全部的?|所有的?|這些|那些)%s)" % OBJ, r"\1撿", t)
+    # 「幫我回收塑膠」「請回收桌上的金屬」：沒說數量＝桌上看得到的這類全部撿（要有請求的字，「回收塑膠要洗嗎」不算）
+    t = re.sub(r"^((?:請|幫我|幫忙|麻煩|機器人|你)+)(去)?回收(桌上的?|桌面上?的?)?(?=%s(吧|一下)?$)" % OBJ, r"\1撿全部", t)
     polite = re.sub(r"^(你)?(可以|能不能|可不可以|能)(請你)?(幫我|幫忙|替我)", "幫我", t)
     polite = re.sub(r"嗎$", "", polite) if polite != t else t
     # 否定、疑問、假設、轉述、過去式：一律不當指令

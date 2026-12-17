@@ -23,7 +23,7 @@ import time
 import cv2
 import numpy as np
 
-from eco_robot.vision import handeye
+from eco_robot.vision import handeye, table
 
 ROOT = handeye.ROOT
 CLASSES = ("plastic", "paper", "paper_container", "metal", "glass", "general", "food_waste")
@@ -130,15 +130,16 @@ class BlockDetector:
         refs = refs if os.path.isabs(refs) else os.path.join(ROOT, refs)
         self.clf = classifier or PictureClassifier(refs, b.get("min_score", 0.45), b.get("min_margin", 0.05))
         self.classes = sorted({c for c, *_ in self.clf.refs}) or ["(沒有參考圖)"]   # 有 classes → 依積木層數鎖定頂面高度
+        self.top_only = True            # 遮罩是拉正的頂面，不含側面（不扣側面偏差，見 table.side_bias）
         self.last = []                                            # 最近一次的頂面小圖（--enroll 用）
 
     def faces(self, color, depth_m, intr):
         """→ [dict(mask, box, face, corners, rect_mm, z_top, note)]"""
         P = intr.cloud_mm(depth_m) @ self.R.T + self.t
-        z = P[..., 2]
         zt, min_h = self.cfg["z_table"], self.cfg["min_height_mm"]
+        plane = getattr(self, "plane", None) or table.fit_table_arm(P, zt) or table.flat(zt)   # 定位器先算好的桌面平面
         with np.errstate(invalid="ignore"):
-            m = (z > zt + min_h).astype(np.uint8)
+            m = (table.height(plane, P) > min_h).astype(np.uint8)
         m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         n, lab, stats, _ = cv2.connectedComponentsWithStats(m)
         out = []
@@ -241,8 +242,8 @@ def icon(kind, n=96):
 
 
 ITEM_ZH = {"plastic": "寶特瓶", "glass": "玻璃瓶", "metal": "鋁罐", "paper": "報紙", "paper_container": "鋁箔包", "general": "衛生紙"}
-SYN_PICTURES = [("plastic", 160.0, -30.0, 10.0), ("metal", 190.0, 10.0, 35.0),
-                ("paper_container", 150.0, 30.0, -20.0), ("glass", 205.0, -45.0, 70.0), ("paper", 225.0, 40.0, 5.0), ("general", 125.0, -55.0, 50.0)]
+SYN_PICTURES = [("plastic", 145.0, -215.0, 10.0), ("metal", 115.0, 230.0, 35.0),         # 撿取區內（離邊界 20 mm 以上），彼此相距 40 mm 以上
+                ("paper_container", 255.0, 15.0, -20.0), ("glass", 125.0, -65.0, 70.0), ("paper", 115.0, 80.0, 5.0), ("general", 240.0, -100.0, 50.0)]
 
 
 def synthetic_frame(calib, cfg, blocks=SYN_PICTURES, size_mm=25.0, intr=None, gain=1.0, noise=0.0, seed=0):
@@ -285,7 +286,9 @@ def main(a):
     refs = refs if os.path.isabs(refs) else os.path.join(ROOT, refs)
     inset = cfg.get("block", {}).get("inset", 0.12)
     if a.make_synthetic:                                              # 測試用：假畫面＋原圖當參考圖
-        color, depth, intr = synthetic_frame(handeye.load_calib(cfg["calib"]), cfg)
+        w, h = cfg.get("camera_size", [640, 480])                     # 和實機相同解析度（D405 約 fx = 0.5 × 寬）
+        intr = handeye.Intrinsics(w, h, 645.0 * w / 1280, 645.0 * w / 1280, w / 2, h / 2)
+        color, depth, intr = synthetic_frame(handeye.load_calib(cfg["calib"]), cfg, intr=intr)
         handeye.save_frame(a.make_synthetic, "synthetic_pictures", color, depth, intr)
         for k in ("plastic", "paper", "paper_container", "metal", "glass", "general"):
             _imwrite(os.path.join(a.make_synthetic, "refs", k, f"{ITEM_ZH[k]}_src.png"), ref_from_source(icon(k), inset))

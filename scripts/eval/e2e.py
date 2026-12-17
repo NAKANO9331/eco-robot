@@ -1,5 +1,5 @@
 """端到端：wav → 辨識 → 分流 → 回覆。朗讀以計時取代。"""
-from eco_robot.paths import ROOT as R
+from eco_robot.paths import OUT, ROOT as R
 import json, sys, time
 from pathlib import Path
 import soundfile as sf
@@ -15,7 +15,7 @@ def say(t):
     spoken.append(t); return True
 
 
-log = R / "voice/_test.log"; log.unlink(missing_ok=True)
+log = OUT / "_e2e_test.log"; log.unlink(missing_ok=True)
 Q = {x["text"]: x for x in map(json.loads, open(R / "eval/questions/voice_set2.jsonl", encoding="utf-8"))}
 
 

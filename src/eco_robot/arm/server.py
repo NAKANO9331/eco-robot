@@ -45,6 +45,7 @@ for s in (PROTO, sys.stderr):
         pass
 
 from eco_robot.arm.mirobot import ArmError, MirobotArm, reachable  # noqa: E402
+from eco_robot.arm.wlkata import Unsafe  # noqa: E402
 
 M2CM = 100.0
 CLASS_ZH = {"paper": "紙類", "paper_container": "紙容器", "plastic": "塑膠類", "metal": "金屬類",
@@ -72,6 +73,10 @@ def load_bins():
 # ============================================================ 停止與暫停
 class Aborted(Exception):
     pass
+
+
+class CameraMoved(Exception):
+    """相機畫面和標定時不一樣（被碰動）：標定不準，不撿。"""
 
 
 class Control:
@@ -158,10 +163,11 @@ class WlkataDriver:
 
     def __init__(self, ctl, a, cfg):
         from eco_robot.arm.wlkata import WlkataArm
-        self.cfg = cfg
+        self.cfg, self.placed = cfg, []
         self.arm = WlkataArm(cfg, a.port, dry_run=a.dry, checkpoint=ctl.checkpoint, dry_sleep=a.dry_sleep)
         _, pick = load_bins()
         self.allowed = [c for c in pick if c in cfg["drop_zones"]]
+        self.plan_once = cfg.get("sort_plan", "once") == "once"   # 看一次桌面，記下全部位置再連續撿
 
     def start(self):
         self.arm.home()
@@ -172,8 +178,61 @@ class WlkataDriver:
             return None
         return tuple(o["robot_mm"])
 
+    def drop_for(self, cls, occupied=()):
+        """這一類的放置點：drop_cells 依序找還空著的格子（相機看到格子裡有積木，或這次乾跑放過）；
+        沒有 drop_cells 就用 drop_zones。都滿了丟 ArmError（換下一個物體，最後回報撿不完）。"""
+        z = self.cfg["drop_zones"][cls][2]
+        cells = self.cfg.get("drop_cells", {}).get(cls) or [self.cfg["drop_zones"][cls][:2]]
+        taken = [tuple(p[:2]) for p in occupied] + self.placed
+        for x, y in cells:
+            if all(math.dist((x, y), p) > 15.0 for p in taken):
+                return (x, y, z)
+        raise ArmError(f"{cls} 的放置格都滿了")
+
     def pick_place(self, o, t):
-        self.arm.pick_and_place(t, self.cfg["drop_zones"][o["cls"]])
+        drop = self.drop_for(o["cls"], getattr(self, "occupied", ()))
+        try:
+            self.arm.pick_and_place(t, drop, yaw=o.get("yaw_deg"))
+        except Unsafe as e:                                # 安全檢查擋下（還沒動）：當成到不了
+            raise ArmError(str(e)) from e
+        self.last_drop = drop
+        self.placed.append(drop[:2])                       # 這一輪放過的格子：不再放第二塊（只看一次桌面時相機不會再看）
+
+    def check_drop(self, o, seen):
+        """放下後相機看到的積木（撿取區外的）→ 要不要重放：回傳 (要修正的那塊或 None, 說明)。
+        夾爪合上時不會把積木轉正，積木在指間也會滑幾 mm（2026-12-17 實機：角度每次差到 ±16°、位置偶爾差 17 mm），
+        放下的位置和角度要靠相機確認。"""
+        v = self.cfg.get("gripper", {}).get("verify")
+        drop = getattr(self, "last_drop", None)
+        if not v or drop is None or self.arm.dry_run or not self.arm.gripper:
+            return None, ""
+        near = [b for b in seen if b.get("robot_mm") and b.get("raw") == o.get("raw")
+                and math.dist(b["robot_mm"][:2], drop[:2]) < v.get("search_mm", 40.0)]
+        if not near:
+            return None, "放下後在放置格附近沒看到它"
+        b = min(near, key=lambda b: math.dist(b["robot_mm"][:2], drop[:2]))
+        d = math.dist(b["robot_mm"][:2], drop[:2])
+        gy, yw = self.cfg.get("drop_yaw"), b.get("yaw_deg")
+        da = 0.0 if gy is None or yw is None else abs((yw - gy + 45.0) % 90.0 - 45.0)
+        msg = f"落點差 {d:.1f} mm、角度差 {da:.1f}°"
+        if d <= v.get("pos_mm", 6.0) and da <= v.get("yaw_deg", 10.0):
+            return None, msg
+        return b, msg
+
+    def missed(self, o, t, seen):
+        """放下後看到的撿取區物體裡，同色的那塊還在原處（25 mm 內）＝沒夾到。只有實機夾爪才判斷。
+        2026-12-17 實機：只看一次就連續撿時沒有確認，三塊都沒夾到還報「已放進」。"""
+        if self.arm.dry_run or not self.arm.gripper or not self.cfg.get("gripper", {}).get("verify"):
+            return None
+        near = [b for b in seen if b.get("robot_mm") and b.get("raw") == o.get("raw") and math.dist(b["robot_mm"][:2], t[:2]) < 25.0]
+        return min(near, key=lambda b: math.dist(b["robot_mm"][:2], t[:2])) if near else None
+
+    def refine(self, b):
+        """把放歪的積木（相機量到的位置、角度）重新夾起，放回同一格。"""
+        try:
+            self.arm.pick_and_place(b["robot_mm"], self.last_drop, yaw=b.get("yaw_deg"))
+        except Unsafe as e:
+            raise ArmError(str(e)) from e
 
     def park(self):
         self.arm.park()
@@ -185,7 +244,7 @@ class WlkataDriver:
         self.arm.cancel()
 
     def pump_off(self):
-        self.arm.pump(0)
+        self.arm.ee_off()                                  # 吸盤關氣泵；夾爪張開
 
     def close(self):
         self.arm.close()
@@ -274,8 +333,9 @@ class PhotoScene(SimScene):
 class CameraScene:
     """觀察前手臂先收回（不擋相機），拍照、辨識、定位。locator 決定用哪套相機與標定。"""
 
-    def __init__(self, name, source, locate, settle, avg, dry=False):
+    def __init__(self, name, source, locate, settle, avg, dry=False, check=None):
         self.name, self.src, self.locate = name, source, locate
+        self.check = check                                   # (bgr) → 錯誤訊息或 ""：相機有沒有被碰動
         self.settle, self.avg, self.n = settle, avg, 0
         # 乾跑時手臂沒有真的拿走東西：記住撿過的位置，之後的畫面當作那裡已經清掉
         self.dry, self.gone = dry, []
@@ -288,10 +348,20 @@ class CameraScene:
         import cv2
         driver.park()
         driver.sleep(self.settle)
-        color, depth = self.src.read_avg(self.avg)
-        objs, vis = self.locate(color, depth)
+        from eco_robot.vision.handeye import stable_objects
+        for k in range(3):                                  # 連拍兩張比對：有手或東西在動就重拍
+            color, depth = self.src.read_avg(self.avg)
+            if k == 0 and self.check is not None:
+                why = self.check(color)
+                if why:
+                    raise CameraMoved(why)
+            objs, vis = self.locate(color, depth)
+            objs, ok = stable_objects(objs, self.locate(*self.src.read_avg(self.avg))[0])
+            if ok:
+                break
+            driver.sleep(self.settle)
         self.n += 1
-        cv2.imwrite(os.path.join(ROOT, "out", f"voice_{self.n:03d}.jpg"), vis)
+        cv2.imencode(".jpg", vis)[1].tofile(os.path.join(ROOT, "out", f"voice_{self.n:03d}.jpg"))   # imwrite 不支援中文路徑
         if self.gone:
             objs = [o for o in objs if not (o.get("suction") and any(
                 math.dist((o["suction"]["x"], o["suction"]["y"]), g) < 0.015 for g in self.gone))]
@@ -318,8 +388,21 @@ def handeye_scene(a, cfg):
         for o in objs:
             item = f"（{o['raw']}）" if o.get("source") == "block" and o.get("raw") else ""
             print(f"  [{o['zh']}{item} {o['conf']:.2f}] 手臂座標(mm)={o['robot_mm']} {o['note']}")
-        return objs, handeye.draw(color, objs)
-    return CameraScene("handeye", src, locate, a.settle, a.avg, dry=a.dry)
+        for o in loc.rejected:
+            print(f"  （略過 {o['raw'] or o['zh']}：{o['note']}）")
+        scene.occupied = [o["robot_mm"][:2] for o in loc.outside]   # 撿取區外的積木：放置格滿了沒
+        scene.outside = list(loc.outside)                            # 放下後確認落點、角度用
+        return objs, handeye.draw(color, objs, loc.rejected)
+    def moved(color):
+        from eco_robot.vision import camera_check
+        ok, px, why = camera_check.check(cfg, color)
+        if why and ok:
+            print("  ", why)
+        elif px is not None:
+            print(f"  相機畫面和標定時差 {px:.1f} 像素")
+        return "" if ok else why
+    scene = CameraScene("handeye", src, locate, a.settle, a.avg, dry=a.dry, check=None if a.dry else moved)
+    return scene
 
 
 def aruco_scene(a):
@@ -375,10 +458,83 @@ class Server:
         return None, None, None
 
     # ---------------------------------------------------------------- 撿
-    def sort(self, cmd):
+    def sort_once(self, cmd):
+        """看一次桌面就記下所有要撿的物體，依序連續撿完（中間不再拍照）；每塊放進還空著的格子，不重複放同一格。
+        最後再看一次，回報還留在桌上的（沒夾到或到不了）。"""
         pick = [c for c in cmd["classes"] if c in self.allowed]
         want = None if cmd.get("quantity") == "all" else int(cmd.get("quantity", 1))
-        picked, failed, last, left, reason = {}, [], None, 0, "clear"
+        picked, left, reason, note = {}, 0, "clear", ""
+        try:
+            self.scene.refresh()
+            objs = self.scene.observe(self.driver)
+            self.driver.placed = []
+            self.driver.occupied = getattr(self.scene, "occupied", [])
+            todo = [(o, self.driver.target(o)) for o in objs if self.wanted(o, pick)]
+            todo = [(o, t) for o, t in todo if t is not None]
+            left = sum(self.wanted(o, pick) for o in objs)
+            pos = self.driver.cfg["park"][:2] if hasattr(self.driver, "cfg") else (0.0, 0.0)
+            plan = []
+            while todo:                                    # 由近到遠：每次撿離上一個最近的
+                k = min(range(len(todo)), key=lambda i: math.dist(todo[i][1][:2], pos))
+                plan.append(todo.pop(k)); pos = plan[-1][1][:2]
+            print(f"  看一次桌面：要撿 {len(plan)} 個", [o["zh"] for o, _ in plan])
+            for o, t in plan:
+                if want is not None and sum(picked.values()) >= want:
+                    break
+                self.ctl.checkpoint()
+                emit(event="picking", cls=o["cls"], zh=o["zh"], item=o.get("raw", "") if o.get("source") == "block" else "",
+                     conf=round(o["conf"], 2), xyz=[round(float(v), 1) for v in t], unit="mm")
+                ok = False
+                for attempt in range(2):                   # 沒夾到（積木還在原處）：用相機重新量到的位置再夾一次
+                    try:
+                        self.driver.pick_place(o, t)
+                    except ArmError as e:
+                        print("  ⚠", e)
+                        self.driver.pump_off()
+                        break
+                    m = self.verify_drop(o, t) if self.driver.cfg.get("gripper", {}).get("verify") else None
+                    if m is None:
+                        ok = True
+                        break
+                    print(f"  ⚠ 沒夾到{o['zh']}：積木還在 {m['robot_mm'][:2]}" + ("，重新定位再夾一次" if attempt == 0 else "，跳過"))
+                    emit(event="missed", cls=o["cls"], zh=o["zh"])
+                    self.driver.placed.pop()                # 那格其實沒放東西
+                    o, t = m, self.driver.target(m)
+                    if t is None:
+                        break
+                if not ok:
+                    continue
+                self.scene.picked(o)
+                picked[o["cls"]] = picked.get(o["cls"], 0) + 1
+                emit(event="placed", cls=o["cls"], zh=o["zh"], count=sum(picked.values()))
+            objs = self.scene.observe(self.driver)          # 最後看一次：沒夾到、到不了的還在桌上
+            left = sum(self.wanted(o, pick) for o in objs)
+            reason = "done" if want is not None and sum(picked.values()) >= want else ("stuck" if left else "clear")
+        except Aborted:
+            reason = "stopped"
+            self._safe(self.driver.on_abort)
+        except CameraMoved as e:
+            print("  ⚠", e)
+            reason, note = "camera_moved", str(e)
+            self._safe(self.driver.pump_off)
+        except Exception as e:
+            print("  ⚠", repr(e))
+            reason = "error"
+            self._safe(self.driver.pump_off)
+        finally:
+            self.ctl.abort.clear()
+            self.ctl.go.set()
+            if reason != "error":
+                self._safe(self.driver.park)
+        emit(event="done", reason=reason, classes=pick, wanted=cmd.get("quantity"),
+             picked=dict(picked), left=max(left, 0), note=note)
+
+    def sort(self, cmd):
+        if getattr(self.driver, "plan_once", False):
+            return self.sort_once(cmd)
+        pick = [c for c in cmd["classes"] if c in self.allowed]
+        want = None if cmd.get("quantity") == "all" else int(cmd.get("quantity", 1))
+        picked, failed, last, left, reason, note = {}, [], None, 0, "clear", ""
         try:
             self.scene.refresh()
             while want is None or sum(picked.values()) < want:
@@ -397,6 +553,7 @@ class Server:
                 emit(event="picking", cls=o["cls"], zh=o["zh"], item=o.get("raw", "") if o.get("source") == "block" else "",
                      conf=round(o["conf"], 2),
                      xyz=[round(float(v), 1) for v in t], unit="cm" if self.driver.name == "angle" else "mm")
+                self.driver.occupied = getattr(self.scene, "occupied", [])
                 try:
                     self.driver.pick_place(o, t)
                 except ArmError as e:                      # 到不了：記下來換下一個
@@ -406,6 +563,7 @@ class Server:
                     last = None
                     continue
                 self.scene.picked(o)
+                self.verify_drop(o)
                 last = xy
                 picked[o["cls"]] = picked.get(o["cls"], 0) + 1
                 left -= 1
@@ -415,6 +573,10 @@ class Server:
         except Aborted:
             reason = "stopped"
             self._safe(self.driver.on_abort)
+        except CameraMoved as e:
+            print("  ⚠", e)
+            reason, note = "camera_moved", str(e)
+            self._safe(self.driver.pump_off)
         except Exception as e:  # 手臂警報、相機、模型等其他錯誤：關吸盤、回報
             print("  ⚠", repr(e))
             reason = "error"
@@ -425,7 +587,36 @@ class Server:
             if reason != "error":
                 self._safe(self.driver.park)
         emit(event="done", reason=reason, classes=pick, wanted=cmd.get("quantity"),
-             picked=dict(picked), left=max(left, 0))
+             picked=dict(picked), left=max(left, 0), note=note)
+
+    def verify_drop(self, o, t=None):
+        """放下後拍照確認：積木還在原處＝沒夾到，回傳那塊（相機重新量到的位置）；
+        有放進格子就確認位置和角度，歪了就重夾、放回同一格（gripper.verify.tries 次），回傳 None。只有相機場景、實機夾爪才做。"""
+        if not hasattr(self.driver, "check_drop") or not hasattr(self.scene, "outside"):
+            return None
+        tries = self.driver.cfg.get("gripper", {}).get("verify", {}).get("tries", 2)
+        for k in range(tries + 1):
+            objs = self.scene.observe(self.driver)
+            if k == 0 and t is not None and hasattr(self.driver, "missed"):
+                m = self.driver.missed(o, t, objs)
+                if m is not None:
+                    return m
+            b, msg = self.driver.check_drop(o, self.scene.outside)
+            if msg:
+                print(f"  放置確認：{msg}")
+            if b is None:
+                return None
+            if k == tries:
+                print("  已修正 %d 次，照原樣留在格子裡" % tries)
+                return None
+            emit(event="adjusting", cls=o["cls"], zh=o["zh"], note=msg)
+            try:
+                self.driver.refine(b)
+            except ArmError as e:
+                print("  ⚠ 修正失敗：", e)
+                self.driver.pump_off()
+                return None
+        return None
 
     @staticmethod
     def _safe(fn):
@@ -450,6 +641,9 @@ class Server:
             emit(id=cmd.get("id"), reply="scan", objects=self.summary(objs), photo=getattr(self.scene, "photo", None))
         except Aborted:
             emit(id=cmd.get("id"), reply="scan", error="stopped", objects=[])
+        except CameraMoved as e:
+            print("  ⚠", e)
+            emit(id=cmd.get("id"), reply="scan", error="camera_moved", note=str(e), objects=[])
         except Exception as e:
             print("  ⚠", repr(e))
             emit(id=cmd.get("id"), reply="scan", error=str(e), objects=[])
@@ -531,7 +725,7 @@ def main(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", choices=["sim", "photos", "handeye", "camera"], default="sim")
-    ap.add_argument("--detector", choices=["block", "yolo", "color"], default="block", help="handeye 用：圖片積木、垃圾分類模型或顏色積木")
+    ap.add_argument("--detector", choices=["block", "yolo", "color"], default="color", help="handeye 用：顏色積木（預設）、圖片積木或垃圾分類模型")
     ap.add_argument("--block-refs", help="圖片積木的參考圖資料夾（預設 config/handeye.json 的 block.refs）")
     ap.add_argument("--objects", default="plastic*2,metal,paper_container,glass,general,food_waste",
                     help="sim 桌面上的物體，例：plastic*2,metal,general")

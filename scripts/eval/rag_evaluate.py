@@ -8,7 +8,7 @@ if ENGINE:
 else:
     from eco_robot.rag.engine import *
 split = sys.argv[1]; LLM = "--llm" in sys.argv
-QF = {"test2": "eval/questions/questions_v2.jsonl", "test3": "eval/questions/questions_v3.jsonl", "test4": "eval/questions/questions_v4.jsonl", "test5": "eval/questions/questions_v5.jsonl", "test6": "eval/questions/questions_v6.jsonl", "dev_chat": "eval/questions/chat_dev.jsonl"}[split] if split in ("test2", "test3", "test4", "test5", "test6", "dev_chat") else "eval/questions/questions.jsonl"
+QF = {"test2": "eval/questions/questions_v2.jsonl", "test3": "eval/questions/questions_v3.jsonl", "test4": "eval/questions/questions_v4.jsonl", "test5": "eval/questions/questions_v5.jsonl", "test6": "eval/questions/questions_v6.jsonl", "test7": "eval/questions/questions_v7.jsonl", "dev_chat": "eval/questions/chat_dev.jsonl"}[split] if split in ("test2", "test3", "test4", "test5", "test6", "test7", "dev_chat") else "eval/questions/questions.jsonl"
 Q = [x for x in map(json.loads, open(QF, encoding="utf-8")) if split == "all" or x["split"] == split]
 TAG = next((a[6:] for a in sys.argv if a.startswith("--tag=")), "") + ("_" + ENGINE if ENGINE else "")
 QUIET = "--quiet" in sys.argv

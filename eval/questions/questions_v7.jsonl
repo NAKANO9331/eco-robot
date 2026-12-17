@@ -1,0 +1,43 @@
+{"q": "塑膠的蛋糕盒可以回收嗎", "type": "answer", "county": "全國", "gold": "蛋糕盒", "cat": "item", "split": "test7"}
+{"q": "舊日曆可以當廢紙回收嗎", "type": "answer", "county": "全國", "gold": "日曆", "cat": "item", "split": "test7"}
+{"q": "包裝用的泡棉能回收嗎", "type": "answer", "county": "全國", "gold": "泡棉", "cat": "item", "split": "test7"}
+{"q": "壞掉的塑膠玩具可以回收嗎", "type": "answer", "county": "全國", "gold": "塑膠玩具", "cat": "item", "split": "test7"}
+{"q": "用剩的鐵絲要怎麼回收", "type": "answer", "county": "全國", "gold": "鐵絲", "cat": "item", "split": "test7"}
+{"q": "壞掉的耳機可以拿去哪裡回收", "type": "answer", "county": "全國", "gold": "耳機", "cat": "item", "split": "test7"}
+{"q": "循環扇算廢電子電器嗎", "type": "answer", "county": "全國", "gold": "循環扇", "cat": "item", "split": "test7"}
+{"q": "手錶的鈕扣型電池要怎麼丟", "type": "answer", "county": "全國", "gold": "鈕扣型電池", "cat": "item", "split": "test7"}
+{"q": "工地用過的塑膠布可以回收嗎", "type": "answer", "county": "全國", "gold": "塑膠布", "cat": "item", "split": "test7"}
+{"q": "離心紙可以回收嗎", "type": "answer", "county": "全國", "gold": "離心紙", "cat": "item", "split": "test7"}
+{"q": "舊的鋁盆可以回收嗎", "type": "answer", "county": "全國", "gold": "鋁盆", "cat": "item", "split": "test7"}
+{"q": "圖釘可以回收嗎", "type": "answer", "county": "全國", "gold": "圖釘", "cat": "item", "split": "test7"}
+{"q": "坐墊可以放進舊衣回收箱嗎", "type": "answer", "county": "全國", "gold": "坐墊", "cat": "item", "split": "test7"}
+{"q": "信箱裡的宣傳單要怎麼回收", "type": "answer", "county": "全國", "gold": "宣傳單", "cat": "item", "split": "test7"}
+{"q": "環管日光燈可以回收嗎", "type": "answer", "county": "全國", "gold": "環管", "cat": "item", "split": "test7"}
+{"q": "屏東縣的塑膠布可以回收嗎", "type": "answer", "county": "全國", "gold": "塑膠布", "cat": "no_county_data", "split": "test7"}
+{"q": "南投縣的舊日曆可以回收嗎", "type": "answer", "county": "全國", "gold": "日曆", "cat": "no_county_data", "split": "test7"}
+{"q": "基隆市的鋁盆可以回收嗎", "type": "answer", "county": "全國", "gold": "鋁盆", "cat": "no_county_data", "split": "test7"}
+{"q": "臺東縣的循環扇壞了怎麼回收", "type": "answer", "county": "全國", "gold": "循環扇", "cat": "no_county_data", "split": "test7"}
+{"q": "新竹市的紙碗要丟哪一類", "type": "answer", "county": "新竹市", "gold": "紙碗", "cat": "item", "split": "test7"}
+{"q": "宜蘭的菜葉要丟哪個桶", "type": "answer", "county": "宜蘭縣", "gold": "菜葉", "cat": "item", "split": "test7"}
+{"q": "臺中市破掉的玻璃盤怎麼丟", "type": "answer", "county": "臺中市", "gold": "玻璃盤", "cat": "item", "split": "test7"}
+{"q": "彰化的高麗菜葉要怎麼丟", "type": "answer", "county": "彰化縣", "gold": "高麗菜", "cat": "item", "split": "test7"}
+{"q": "臺中市的塑膠衣架可以回收嗎", "type": "answer", "county": "臺中市", "gold": "衣架", "cat": "item", "split": "test7"}
+{"q": "新竹縣的電腦報表紙可以回收嗎", "type": "answer", "county": "新竹縣", "gold": "電腦報表紙", "cat": "item", "split": "test7"}
+{"q": "新竹市的腳踏墊算塑膠回收嗎", "type": "answer", "county": "新竹市", "gold": "腳踏墊", "cat": "item", "split": "test7"}
+{"q": "臺中市喝剩的藥酒瓶怎麼回收", "type": "answer", "county": "臺中市", "gold": "藥酒", "cat": "item", "split": "test7"}
+{"q": "嘉義市的螺旋燈泡可以回收嗎", "type": "answer", "county": "嘉義市", "gold": "螺旋燈泡", "cat": "item", "split": "test7"}
+{"q": "高雄市的中藥渣要怎麼丟", "type": "answer", "county": "高雄市", "gold": "中藥渣", "cat": "item", "split": "test7"}
+{"q": "宜蘭縣的防震墊可以回收嗎", "type": "answer", "county": "宜蘭縣", "gold": "防震墊", "cat": "item", "split": "test7"}
+{"q": "彰化縣舊拖把要怎麼丟", "type": "answer", "county": "彰化縣", "gold": "拖把", "cat": "item", "split": "test7"}
+{"q": "新北市的茶渣要倒在哪裡", "type": "answer", "county": "新北市", "gold": "茶渣", "cat": "item", "split": "test7"}
+{"q": "新北市的玻璃果醬罐可以回收嗎", "type": "answer", "county": "新北市", "gold": "果醬罐", "cat": "item", "split": "test7"}
+{"q": "新竹市壞掉的捕蚊燈可以回收嗎", "type": "answer", "county": "新竹市", "gold": "捕蚊燈", "cat": "item", "split": "test7"}
+{"q": "苗栗的粿紙可以回收嗎", "type": "answer", "county": "苗栗縣", "gold": "粿紙", "cat": "item", "split": "test7"}
+{"q": "新北市的卡式爐要怎麼回收", "type": "answer", "county": "新北市", "gold": "卡式爐", "cat": "item", "split": "test7"}
+{"q": "臺北市的外接硬碟要怎麼回收", "type": "answer", "county": "臺北市", "gold": "外接硬碟", "cat": "item", "split": "test7"}
+{"q": "用完的隱形眼鏡要怎麼回收", "type": "refuse", "cat": "refuse", "split": "test7"}
+{"q": "斷掉的釣魚線可以回收嗎", "type": "refuse", "cat": "refuse", "split": "test7"}
+{"q": "舊的瑜珈墊可以回收嗎", "type": "refuse", "cat": "refuse", "split": "test7"}
+{"q": "過期的指甲油要怎麼丟", "type": "refuse", "cat": "refuse", "split": "test7"}
+{"q": "壞掉的滑板可以回收嗎", "type": "refuse", "cat": "refuse", "split": "test7"}
+{"q": "電子菸的菸彈要怎麼回收", "type": "refuse", "cat": "refuse", "split": "test7"}

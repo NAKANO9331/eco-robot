@@ -7,6 +7,7 @@ import pytest
 from test_fast import FakeRag
 
 from eco_robot.paths import ROOT as R
+from eco_robot.vision import handeye
 from eco_robot.voice import arm_link, commands
 from eco_robot.voice.chat import Assistant
 from eco_robot.voice.commands import PICKABLE
@@ -19,7 +20,10 @@ ALL = list(PICKABLE)
     ("去撿玻璃瓶", ["glass"], 1), ("去撿報紙", ["paper"], 1), ("去撿三個寶特瓶", ["plastic"], 3),
     ("把寶特瓶和鋁罐撿起來", ["metal", "plastic"], 1), ("把罐子都放進回收桶", ["metal"], "all"),
     ("有幾個鋁罐就撿幾個", ["metal"], "all"), ("把桌上的東西分類", ALL, "all"), ("開始做垃圾分類", ALL, "all"),
-    ("請幫我把桌上的垃圾分類好", ALL, "all"), ("幫我把可回收的東西撿起來", ALL, 1), ("把回收物全部撿起來", ALL, "all")])
+    ("請幫我把桌上的垃圾分類好", ALL, "all"), ("幫我把可回收的東西撿起來", ALL, 1), ("把回收物全部撿起來", ALL, "all"),
+    ("幫我回收塑膠", ["plastic"], "all"), ("請回收桌上的金屬", ["metal"], "all"), ("機器人幫我回收紙類吧", ["paper"], "all"),
+    ("幫我回收兩個寶特瓶", ["plastic"], 2), ("幫我回收桌上所有可回收物", ALL, "all"),
+    ("請回收所有的可回收物", ALL, "all")])
 def test_pick_by_class(t, classes, q):
     c = commands.parse(t)
     assert c["intent"] == "pick_and_place" and sorted(c["classes"]) == sorted(classes) and c["quantity"] == q, c
@@ -32,7 +36,7 @@ def test_not_pickable(t):
 
 
 @pytest.mark.parametrize("t", ["垃圾分類分幾類", "紙杯可以回收嗎", "鋁罐要壓扁嗎", "介紹一下垃圾分類", "垃圾分類",
-                               "鋁箔包要怎麼分類", "為什麼要做垃圾分類", "不要把鋁罐撿起來"])
+                               "鋁箔包要怎麼分類", "為什麼要做垃圾分類", "不要把鋁罐撿起來", "回收塑膠要洗嗎", "幫我回收塑膠嗎", "回收塑膠"])
 def test_class_words_not_command(t):
     assert commands.parse(t)["intent"] == "none"
 
@@ -86,6 +90,20 @@ def test_cancel_never_reaches_arm(armbot):
 def test_stop_reaches_arm(armbot):
     armbot.handle("停止")
     assert armbot.arm.got[0]["intent"] == "stop"
+
+
+@pytest.mark.parametrize("t", ["看看桌上有什麼", "可以看看現在桌上有什麼垃圾嗎?", "看看現在桌子上有什麼。", "幫我看一下桌面上有哪些東西",
+                               "機器人看看桌上", "桌上有什麼", "現在桌子上有什麼東西呢", "你可以檢查一下桌上有沒有垃圾嗎",
+                               "你現在看得到桌上有什麼垃圾嗎?", "你看得到桌上有什麼嗎", "桌上現在有哪些垃圾", "現在桌上有東西嗎",
+                               "可以幫我看一下桌上有哪些可回收物嗎", "桌子上面有幾個積木", "你能看到桌面上的東西嗎"])
+def test_scan_phrases(t):
+    assert commands.parse(t)["intent"] == "scan", t
+
+
+@pytest.mark.parametrize("t", ["桌上的寶特瓶要回收嗎", "看看寶特瓶要怎麼回收", "桌子可以回收嗎", "桌上有什麼垃圾要怎麼分類",
+                               "桌上的鋁罐算哪一類", "舊桌子要怎麼丟", "桌上的垃圾可以幫我撿起來嗎", "看看這個瓶子能不能回收"])
+def test_not_scan(t):
+    assert commands.parse(t)["intent"] != "scan", t
 
 
 def test_scan_speaks_classes(armbot):
@@ -186,13 +204,125 @@ def test_picture_block_flow(block_link, tmp_path):
     """假畫面：寶特瓶、鋁罐、鋁箔包、玻璃瓶、報紙、衛生紙的圖片各貼在一塊積木上（vision.blocks.SYN_PICTURES）。"""
     said = []
     b = Assistant(FakeRag(), lambda t: said.append(t) or True, log=tmp_path / "cmd.log", arm=block_link)
+    zones = handeye.load_config()["drop_zones"]                   # 能撿的類別看現場有哪些放置點
+    can = [c for c in ("plastic", "metal", "paper_container", "glass", "paper") if c in zones]
     b.handle("看看桌上有什麼")
     for t in ("一個塑膠類（寶特瓶）", "一個金屬類（鋁罐）", "一個紙容器（鋁箔包）", "一個玻璃類（玻璃瓶）", "一個紙類（報紙）", "一個一般垃圾（衛生紙）",
-              "其中可回收、我能撿的有五個"):
+              "其中可回收、我能撿的有%s個" % arm_link.n_zh(len(can))):
         assert t in said[-1], said[-1]
-    b.handle("去撿玻璃瓶"); b.handle("對"); block_link.wait_idle(); b.announce()
-    assert said[-1] == "撿好了，一個玻璃類已經放進回收桶。"
-    b.handle("把桌上的東西分類"); b.handle("對"); block_link.wait_idle(); b.announce()
-    assert said[-1].startswith("撿好了，") and all(z in said[-1] for z in ("塑膠類", "金屬類", "紙容器", "紙類")), said[-1]
+    if "glass" in zones:
+        b.handle("去撿玻璃瓶"); b.handle("對"); block_link.wait_idle(300); b.announce()
+        assert said[-1] == "撿好了，一個玻璃類已經放進回收桶。"
+    # 假畫面 1280×720、每撿一個都重拍定位，整批分類要 1 分鐘以上（預設等 60 秒不夠）
+    b.handle("把桌上的東西分類"); b.handle("對"); block_link.wait_idle(300); b.announce()
+    zh = {"plastic": "塑膠類", "metal": "金屬類", "paper_container": "紙容器", "paper": "紙類"}
+    assert said[-1].startswith("撿好了，") and all(zh[c] in said[-1] for c in can if c in zh), said[-1]
     b.handle("看看桌上有什麼")
-    assert said[-1] == "桌上有一個一般垃圾（衛生紙）。這些我都不能撿。"
+    left = ["一個一般垃圾（衛生紙）"] + ([] if "glass" in zones else ["一個玻璃類（玻璃瓶）"])
+    assert said[-1].endswith("這些我都不能撿。") and all(t in said[-1] for t in left), said[-1]
+
+
+def test_drop_cells_fill_in_order():
+    """同一類有好幾格：相機看到有積木的格子跳過，乾跑放過的也記住；都滿了回報 ArmError（換下一個物體）。"""
+    from types import SimpleNamespace
+
+    from eco_robot.arm import server
+    cfg = dict(handeye.load_config(), drop_cells={"plastic": [[150.0, -130.0], [190.0, -120.0]]})
+    d = server.WlkataDriver(server.Control(), SimpleNamespace(port=None, dry=True, dry_sleep=0), cfg)
+    z = cfg["drop_zones"]["plastic"][2]
+    assert d.drop_for("plastic") == (150.0, -130.0, z)
+    assert d.drop_for("plastic", occupied=[[152.0, -128.0, 85.0]]) == (190.0, -120.0, z)   # 第 1 格有積木
+    d.placed.append((190.0, -120.0))
+    with pytest.raises(server.ArmError):
+        d.drop_for("plastic", occupied=[[150.0, -130.0, 85.0]])
+    assert d.drop_for("metal") == tuple(cfg["drop_cells"].get("metal", [cfg["drop_zones"]["metal"][:2]])[0]) + (cfg["drop_zones"]["metal"][2],)
+
+
+def test_check_drop_asks_to_refine_crooked_block():
+    """放下後相機看到的積木：在格子裡且角度對 → 不修正；偏太多或歪太多 → 回傳那塊重夾。"""
+    from types import SimpleNamespace
+
+    from eco_robot.arm import server
+    cfg = dict(handeye.load_config(), effector="gripper", drop_yaw=0.0)
+    d = server.WlkataDriver(server.Control(), SimpleNamespace(port=None, dry=True, dry_sleep=0), cfg)
+    d.arm.dry_run = False                                   # 只測判斷，不動手臂
+    d.last_drop = (150.0, -130.0, 65.0)
+    o = {"raw": "Red"}
+    ok = {"raw": "Red", "robot_mm": [152.0, -128.0, 85.0], "yaw_deg": 4.0}
+    assert d.check_drop(o, [ok])[0] is None
+    far = dict(ok, robot_mm=[160.0, -130.0, 85.0])
+    turned = dict(ok, yaw_deg=80.0 - 65.0)
+    assert d.check_drop(o, [far])[0] is far and d.check_drop(o, [turned])[0] is turned
+    other = dict(far, raw="Blue")
+    b, msg = d.check_drop(o, [other])
+    assert b is None and "沒看到" in msg
+
+
+def test_sort_once_retries_block_left_in_place(monkeypatch):
+    """只看一次就連續撿：放下後拍照，積木還在原處＝沒夾到，用新位置再夾一次；不再報成已放好（2026-12-17 實機）。"""
+    from types import SimpleNamespace
+
+    from eco_robot.arm import server
+    events = []
+    monkeypatch.setattr(server, "emit", lambda **kw: events.append(kw))
+    red = {"cls": "plastic", "zh": "塑膠類", "raw": "Red", "conf": 1.0, "robot_mm": [150.0, -70.0, 85.0], "yaw_deg": 10.0, "suction": {}}
+    blue = {"cls": "metal", "zh": "金屬類", "raw": "Blue", "conf": 1.0, "robot_mm": [200.0, 20.0, 85.0], "yaw_deg": 0.0, "suction": {}}
+    pushed = dict(red, robot_mm=[152.0, -60.0, 85.0])
+    looks = iter([[red, blue], [pushed, blue], [blue], [], []])
+
+    class Scene:
+        outside = []
+
+        def refresh(self):
+            pass
+
+        def observe(self, driver):
+            return next(looks)
+
+        def picked(self, o):
+            pass
+
+    calls = []
+    cfg = dict(handeye.load_config(), effector="gripper")
+    ctl = server.Control()
+    d = server.WlkataDriver(ctl, SimpleNamespace(port=None, dry=True, dry_sleep=0), cfg)
+    d.arm.dry_run = False                                   # 只測流程：pick_place 換成記錄，不動手臂
+    d.pick_place = lambda o, t: (calls.append(list(t)), d.placed.append(t[:2]))
+    d.check_drop = lambda o, seen: (None, "")
+    d.park = lambda: None
+    s = server.Server.__new__(server.Server)
+    s.a, s.ctl, s.driver, s.scene, s.allowed = SimpleNamespace(min_conf=0.5), ctl, d, Scene(), d.allowed
+    s.sort_once({"classes": ["plastic", "metal"], "quantity": "all"})
+    assert calls == [[150.0, -70.0, 85.0], [152.0, -60.0, 85.0], [200.0, 20.0, 85.0]]
+    assert [e["event"] for e in events if e["event"] in ("missed", "placed")] == ["missed", "placed", "placed"]
+    assert events[-1]["picked"] == {"plastic": 1, "metal": 1} and events[-1]["reason"] == "clear"
+
+
+def test_sort_stops_when_camera_moved(monkeypatch):
+    """相機被碰動（畫面和標定時對不起來）：不撿，回報 camera_moved，語音說清楚原因。"""
+    from types import SimpleNamespace
+
+    from eco_robot.arm import server
+    from eco_robot.voice.arm_link import CAMERA_MOVED, describe_done
+    events = []
+    monkeypatch.setattr(server, "emit", lambda **kw: events.append(kw))
+
+    class Scene:
+        outside = []
+
+        def refresh(self):
+            pass
+
+        def observe(self, driver):
+            raise server.CameraMoved("相機畫面比標定時偏了 30 像素")
+
+    calls = []
+    ctl = server.Control()
+    d = server.WlkataDriver(ctl, SimpleNamespace(port=None, dry=True, dry_sleep=0), dict(handeye.load_config(), effector="gripper"))
+    d.pick_place = lambda o, t: calls.append(t)
+    d.park = lambda: None
+    s = server.Server.__new__(server.Server)
+    s.a, s.ctl, s.driver, s.scene, s.allowed = SimpleNamespace(min_conf=0.5), ctl, d, Scene(), d.allowed
+    s.sort_once({"classes": ["plastic"], "quantity": "all"})
+    assert not calls and events[-1]["reason"] == "camera_moved" and "30 像素" in events[-1]["note"]
+    assert describe_done(events[-1]) == CAMERA_MOVED

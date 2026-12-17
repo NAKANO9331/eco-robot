@@ -3,9 +3,12 @@
 用中文語音和機器人對話：
 
 - **問答**：回答臺灣 22 縣市的垃圾分類與資源回收問題（檢索官方資料＋Gemma 作答，附來源檢查）。
-- **指令**：說「去撿寶特瓶」「把桌上的東西分類」，口頭確認後，手臂用 D405 相機找出桌上的積木，認出頂面貼的回收物照片，用吸盤吸起來放到該類的回收區。「停止」隨時有效。
+- **指令**：說「幫我回收桌上所有可回收物」「幫我回收塑膠」，口頭確認後，D405 相機從上方看一次桌面，認出五色積木
+  （紅＝塑膠、綠＝紙類、藍＝金屬、黑＝紙容器、黃＝玻璃）和位置，WLKATA Mirobot 用夾爪一塊一塊夾進該類的格子，
+  每放一塊拍照確認。「停止」隨時有效。相機和手臂的對應由手臂自己標定（不用座標紙、標記或治具）。
 
-系統架構、每個功能的細節和目前限制見 [docs/系統架構.md](docs/系統架構.md)。
+- 操作方式、標定、常見狀況：[docs/使用說明.md](docs/使用說明.md)
+- 系統架構、每個功能的細節和目前限制：[docs/系統架構.md](docs/系統架構.md)
 
 ## 專案結構
 
@@ -15,19 +18,20 @@ eco-robot/
 │  ├─ paths.py               專案路徑（全部程式從這裡取路徑）
 │  ├─ voice/                 語音：收音、語音辨識、對話主程式 chat.py、指令解析、語音合成、連接手臂
 │  ├─ rag/                   問答：檢索、重排序、Gemma 作答（llama.cpp）、地名容錯、安全檢查
-│  ├─ arm/                   手臂：指令伺服程式 server.py、WLKATA 驅動、舊 Mirobot 角度驅動、撿取順序
-│  └─ vision/                視覺：Hand-eye 相機定位、圖片積木辨識 blocks.py、積木照片產生、垃圾分類模型
+│  ├─ arm/                   手臂：指令伺服程式 server.py、WLKATA＋夾爪驅動 wlkata.py、舊 Mirobot 角度驅動
+│  └─ vision/                視覺：相機定位 handeye.py、自我標定 selfcal.py、桌面幾何 table.py、
+│                            相機碰動檢查 camera_check.py；圖片積木、垃圾分類模型（備用）
 ├─ config/                   所有設定
 │  ├─ rag.json               問答檢索參數
-│  ├─ handeye.json           相機、手臂、撿取區、各類放置點、圖片積木門檻
-│  ├─ calibration/           手眼標定 hand_eye_calib.npz
+│  ├─ handeye.json           相機、手臂、夾爪、五色積木、撿取範圍、放置格、標定點
+│  ├─ calibration/           標定 hand_eye_calib.npz、標定時的參考照片（相機碰動檢查、範圍來源）
 │  ├─ block_refs/            圖片積木的參考圖（<類別>/<物品名>_*.png）
 │  └─ arm.json、bins.json、markers_world.json、model_trust.json   舊 ArUco 路線與分類模型設定
 ├─ scripts/                  開發工具（不屬於執行時程式）
 │  ├─ data/                  下載官方資料、建立 RAG 語料、產生資料清冊
 │  ├─ train/                 準備資料集、訓練與比較分類模型
 │  ├─ eval/                  問答與語音評測、出題、盲評
-│  └─ calibration/           Hand-eye 手眼標定（handeye/）、舊 ArUco 標定
+│  └─ calibration/           handeye/self_calib.py 自我標定、handeye/arm_check.py 實機檢查；舊 ArUco 標定
 ├─ tests/                    自動測試（不需相機、手臂、麥克風）
 ├─ docs/                     文件
 ├─ assets/                   列印用積木照片 block_pictures/、示範照片 demo_photos/
@@ -68,40 +72,38 @@ Remove-Item Env:HF_HUB_OFFLINE
 
 ## 使用
 
-**語音助理**：雙擊 `start.bat`，聽到「我準備好了，請說」後直接說話。或在終端機：
+詳細步驟見 [docs/使用說明.md](docs/使用說明.md)。
 
 ```powershell
-.venv\Scripts\python.exe -m eco_robot.voice.chat                  # 只問答，不接手臂
-.venv\Scripts\python.exe -m eco_robot.voice.chat --text --arm sim # 打字＋模擬手臂（不需任何硬體）
-.venv\Scripts\python.exe -m eco_robot.voice.chat --arm dry        # D405 相機認積木，手臂只印指令
-.venv\Scripts\python.exe -m eco_robot.voice.chat --arm real       # 實機：D405＋WLKATA Mirobot 吸盤取放
+.venv\Scripts\python.exe -m eco_robot.voice.chat --arm real     # 實機：D405＋WLKATA Mirobot 夾爪，五色積木
+.venv\Scripts\python.exe -m eco_robot.voice.chat --arm real --text   # 打字代替說話
+.venv\Scripts\python.exe -m eco_robot.voice.chat --arm dry      # 相機認積木，手臂只印指令
+.venv\Scripts\python.exe -m eco_robot.voice.chat --text --arm sim    # 不需任何硬體
+.venv\Scripts\python.exe -m eco_robot.voice.chat                # 只問答，不接手臂
 ```
 
-其他選項：`--ptt`（按 Enter 說話，吵雜環境用）、`--level 國小|國高中|大專`、`--county 新竹市`、
-`--arm-detector block|color|yolo`（圖片積木〔預設〕／Hand-eye 紅綠藍積木／垃圾分類模型）、`--arm-source 資料夾`（離線影像）。
-安裝後也可以直接打 `eco-robot`（同 `python -m eco_robot.voice.chat`）。
+也可以 `start.bat --arm real`。其他選項：`--ptt`（按 Enter 說話）、`--level 國小|國高中|大專`、`--county 新竹市`、
+`--arm-detector color|block|yolo`（五色積木〔預設〕／圖片積木／垃圾分類模型）。
 
 **手臂指令**（說完會先確認，回答「對」才動作）：
 
 | 說法 | 動作 |
 |---|---|
-| 去撿寶特瓶、撿兩個鋁罐、把紙杯都撿起來 | 撿該類（塑膠、金屬、紙容器、紙類、玻璃），數量 1–5 或全部 |
-| 把桌上的東西分類、開始做垃圾分類 | 5 類可回收物全部撿起，各放到自己的回收區 |
-| 看看桌上有什麼 | 只掃描，唸出看到的東西 |
+| 幫我回收桌上所有可回收物、把桌上的東西分類 | 五類全部撿起，各放進自己的格子 |
+| 幫我回收塑膠、幫我回收兩個寶特瓶 | 撿該類全部／幾個 |
+| 看看桌上有什麼 | 只看，唸出看到的東西 |
 | 停止／暫停／繼續／歸位 | 停止不必確認，動作中隨時有效 |
 
-**上機前準備**：
+**標定**（相機、手臂底座或墊子動過才需要；系統偵測到相機被碰動會停下來提醒）：
 
-1. **印積木照片**：`assets/block_pictures/print_25mm.pdf`（另有 20、30 mm），以實際大小 100% 列印、剪下貼在積木頂面。
-   別的邊長：`python -m eco_robot.vision.pictures --size 22`。
-2. **標定相機與手臂**（換了相機或手臂位置才需要）：`scripts/calibration/handeye/` 的 `Cal.py` → `solve_calib.py`，結果寫到 `config/calibration/hand_eye_calib.npz`。
-3. **設定放置點**：`config/handeye.json` 的 `drop_zones`（紙容器、玻璃兩格是預設值，要改成實際位置，並放在撿取區 `pick_area` 外）；序列埠 `port`。
-4. **存參考圖**（建議，比用原圖準）：桌上只放一塊積木，按空白鍵存，轉幾個角度多存幾張：
-   ```powershell
-   .venv\Scripts\python.exe -m eco_robot.vision.blocks --enroll plastic --name 寶特瓶
-   .venv\Scripts\python.exe -m eco_robot.vision.blocks             # 即時檢查：類別、分數、手臂座標
-   ```
-5. 先 `--arm dry` 確認，再 `--arm real`。**手臂旁要有實體急停開關。**
+```powershell
+.venv\Scripts\python.exe scripts\calibration\handeye\arm_check.py visit            # 空手走一遍標定點，確認都看得到
+.venv\Scripts\python.exe scripts\calibration\handeye\self_calib.py --no-guess      # 自我標定（約 20 分鐘）
+.venv\Scripts\python.exe scripts\calibration\handeye\arm_check.py regions --write  # 重算撿取範圍與放置格
+.venv\Scripts\python.exe scripts\calibration\handeye\arm_check.py pick             # 撿一塊驗證落點
+```
+
+**手臂旁要有實體急停開關。**
 
 ## 設定
 
@@ -110,8 +112,9 @@ Remove-Item Env:HF_HUB_OFFLINE
 | 檔案 | 內容 |
 |---|---|
 | `config/rag.json` | 檢索筆數、分數門檻、作答長度 |
-| `config/handeye.json` | 相機解析度、標定檔、序列埠、速度、桌面高度、撿取區、搬運高度、停放位置、各類放置點、顏色積木 HSV、圖片積木門檻 |
-| `config/calibration/hand_eye_calib.npz` | 手眼標定：手臂(mm) = R · 相機(mm) + t |
+| `config/handeye.json` | 序列埠、相機、桌面高度、搬運高度、縮回點、停靠點、夾爪（指尖偏移、轉角）、五色 HSV、撿取範圍、放置格、標定點、相機碰動檢查 |
+| `config/calibration/hand_eye_calib.npz` | 標定：手臂(mm) = R · 相機(mm) + t（`self_calib.py` 寫入） |
+| `config/calibration/hand_eye_ref.png`、`regions_ref.png` | 標定時的空桌照片：相機碰動檢查、撿取範圍與放置格的來源 |
 | `config/block_refs/` | 圖片積木參考圖；目前是 `assets/block_pictures` 13 張照片的原圖 |
 | `config/model_trust.json` | 分類模型集成時各類的權重 |
 | `config/arm.json`、`bins.json`、`markers_world.json` | 舊 ArUco＋角度模式手臂（`--arm aruco`）用 |
@@ -145,7 +148,8 @@ Remove-Item Env:HF_HUB_OFFLINE
 
 | 文件 | 內容 |
 |---|---|
-| [docs/系統架構.md](docs/系統架構.md) | 架構、流程、每個模組、指令協定、圖片積木辨識、限制 |
+| [docs/使用說明.md](docs/使用說明.md) | 擺放、開機、語音指令、重新標定、常見狀況、安全 |
+| [docs/系統架構.md](docs/系統架構.md) | 架構、流程、每個模組、指令協定、自我標定、定位、夾取、限制、實機結果 |
 | [docs/模型來源.md](docs/模型來源.md) | 使用的模型、開發者與查證紀錄 |
 | [docs/資料清冊.md](docs/資料清冊.md) | RAG 資料來源、授權、縣市涵蓋（由 `scripts/data/report.py` 產生） |
 | [docs/縣市續做清單.md](docs/縣市續做清單.md) | 縣市資料缺口 |

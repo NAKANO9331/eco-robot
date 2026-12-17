@@ -41,9 +41,9 @@ GENERIC = set("""垃圾 回收 資源回收 資源 分類 東西 物品 物件 �
 MATERIALS = "塑膠 玻璃 陶瓷 不鏽鋼 鐵 鋁 紙 木頭 木 布 竹 金屬".split()
 MATERIAL = re.compile(r"^(%s)(.+)$" % "|".join(sorted(MATERIALS, key=len, reverse=True)))
 # 「○○可以回收嗎」去掉問法，留下物品片語
-LEAD = re.compile(r"^(請問|那|那麼|還有|我們?家(裡|中)?的?|家裡的?|學校的?|我們?|有|一(個|些|堆|袋|包|台|臺|支|把|張|件)|幾個|舊的|壞掉的|壞的|用過的|吃剩的|沒用完的|不要的|過期的|這些|這個|那個|的|拜拜(用)?的|舊(?=[一-鿿]{2})|破(?=[一-鿿]{2}))+")
+LEAD = re.compile(r"^(請問|那|那麼|還有|我們?家(裡|中)?的?|家裡的?|學校的?|我們?|有|一(個|些|堆|袋|包|台|臺|支|把|張|件)|幾個|舊的|壞掉的|破掉的|壞的|用過的|吃剩的|沒用完的|不要的|過期的|這些|這個|那個|的|拜拜(用)?的|舊(?=[一-鿿]{2})|破(?=[一-鿿]{2}))+")
 TAIL = re.compile(r"(可不可以|可以|能不能|能|要不要|要|該|應該|是不是|是|算|屬於|怎麼|如何|怎樣|丟|回收|處理|分類|歸類|放|拿|交|給|有沒有|哪|幾|星期|禮拜|"
-                  r"用完|破了|破掉|壞了|壞掉|不能|不可|不會|多少|很多|多個|一堆|超過|還有剩|有哪|有什麼|有幾|也|都|呢|嗎).*$")
+                  r"用完|破了|破掉(?!的)|壞了|壞掉(?!的)|不能|不可|不會|多少|很多|多個|一堆|超過|還有剩|有哪|有什麼|有幾|也|都|呢|嗎).*$")
 # 語料裡句子多、物品清單少的類型不收詞，避免「環境教育」「申請」這類詞被當成物品
 VOCAB_KINDS = {"county", "table", "web"}
 
@@ -133,9 +133,11 @@ def variants(terms):
     return {v for v in vs if len(v) >= 2 and v not in GENERIC and v not in MATERIALS} | {v for v in syn if len(v) >= 2}
 
 
-def backoff(terms, vocab):
-    """片語在資料裡找不到時，改用片語裡較短的物品名（「陶瓷餐具」→「餐具」）。"""
-    return {t for p in terms for t in vocab if t != p and t in p and t not in MATERIALS and t not in GENERIC}
+def backoff(terms, vocab, longest=False):
+    """片語在資料裡找不到時，改用片語裡較短的物品名（「陶瓷餐具」→「餐具」）。
+    longest：只留最長的（「寵物飼料袋」→「飼料袋」，不要再加「飼料」：會把廚餘做飼料的資料也拉進來）。"""
+    out = {t for p in terms for t in vocab if t != p and t in p and t not in MATERIALS and t not in GENERIC}
+    return set(_maximal(out)) if longest else out
 
 
 def mentions(doc, vs):

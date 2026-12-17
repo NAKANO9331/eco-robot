@@ -35,12 +35,18 @@ def count_text(counts):
     return "、".join("%s個%s" % (n_zh(n), ZH.get(c, c)) for c, n in counts.items() if n)
 
 
+TOO_DARK = "畫面太暗，看不清桌面，我先不撿。請把燈打開再試。"
+CAMERA_MOVED = "相機好像被碰動了，現在的位置和標定時不一樣，我先不撿。請把相機放回原位，或重新標定。"
+
+
 def describe_done(ev):
     """撿完的事件 → 要唸的一句話。"""
     p, left, r = ev.get("picked") or {}, ev.get("left", 0), ev.get("reason")
     got = count_text(p)
     if r == "stopped":
         return "停下前已經放好了%s。" % got if got else ""  # 「已停止」由對話端先說了
+    if r == "camera_moved":
+        return TOO_DARK if "太暗" in (ev.get("note") or "") else CAMERA_MOVED
     if r == "error":
         return "手臂或相機出了問題，已經停下來。" + ("先放好了%s。" % got if got else "")
     if not got:
@@ -103,6 +109,10 @@ class ArmLink:
             if e == "picking":
                 self.busy = True
                 print("   （手臂：吸取 %s%s，信心 %.2f，位置 %s %s）" % (ev["zh"], "（%s）" % ev["item"] if ev.get("item") else "", ev["conf"], ev["xyz"], ev.get("unit", "")), flush=True)
+            elif e == "missed":
+                print("   （手臂：%s沒夾到）" % ev["zh"], flush=True)
+            elif e == "adjusting":
+                print("   （手臂：%s放歪了（%s），重夾放正）" % (ev["zh"], ev.get("note", "")), flush=True)
             elif e == "placed":
                 print("   （手臂：%s已放進回收桶）" % ev["zh"], flush=True)
             elif e == "done":
@@ -139,6 +149,7 @@ class ArmLink:
         with self.cv:
             self.cv.wait_for(lambda: i in self.replies or not self.alive, timeout)
             r = self.replies.pop(i, None)
+        self.last_scan_error = None if r is None else r.get("error")
         return None if r is None or r.get("error") else r["objects"]
 
     def notices(self):

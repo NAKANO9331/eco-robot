@@ -177,8 +177,9 @@ class Rag:
             return [], set()
         allowed = [d for d in self.docs if (not county_filter) or d["county"] in ("全國", county)]
         specific = [t for t in terms if self.df(t) <= CONF["item_broad_df"]]
-        bo = sorted(itm.backoff(terms, self.vocab))
-        for group in [g for g in (specific, terms, bo) if g]:
+        # 退一步時先試最長的物品名（「飼料袋」），資料裡沒有這個寫法再用全部較短的（「日光燈管」→「日光燈」「燈管」）
+        bo_long, bo = sorted(itm.backoff(terms, self.vocab, longest=True)), sorted(itm.backoff(terms, self.vocab))
+        for group in [g for g in (specific, terms, bo_long, bo) if g]:
             vs = itm.variants(group)
             if any(itm.mentions(d, vs) for d in allowed):
                 return group, vs
