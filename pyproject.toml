@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eco-robot"
+version = "1.0.0"
+description = "環保教育語音機器人＋可回收物分類手臂：語音問答、語音指令、相機辨識圖片積木、WLKATA 吸盤取放"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+# torch / torchvision 要用 CUDA 版，先另外從 PyTorch 的套件庫安裝（見 README「安裝」），這裡只列版本範圍
+dependencies = [
+    "torch>=2.14,<2.15",
+    "torchvision>=0.29,<0.30",
+    "numpy>=2.4",
+    "opencv-python>=5.0",
+    "pillow>=12",
+    # 語音
+    "faster-whisper>=1.2",
+    "nvidia-cublas-cu12>=12.9",
+    "nvidia-cudnn-cu12>=9,<10",
+    "sounddevice>=0.5",
+    "soundfile>=0.13",
+    "comtypes>=1.4; platform_system == 'Windows'",
+    # 問答
+    "sentence-transformers==6.3.0",
+    "huggingface_hub>=2.0",
+    # 視覺與手臂
+    "ultralytics>=8.4,<8.5",
+    "pyrealsense2>=2.59",
+    "pyserial>=3.5",
+    "wlkatapython>=0.1.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9", "ruff>=0.14"]
+data = ["pdfplumber>=0.11"]          # scripts/data：重建 RAG 語料
+train = ["fiftyone"]                 # scripts/train/prepare_data.py：下載 Open Images 子集
+
+[project.scripts]
+eco-robot = "eco_robot.voice.chat:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-q"
+markers = ["arm: 會啟動手臂子程序（假桌面或假相機畫面＋乾跑手臂），每個約數秒"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py313"
+extend-exclude = ["third_party", "datasets", "eval", "data"]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82", "F401", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["eco_robot"]

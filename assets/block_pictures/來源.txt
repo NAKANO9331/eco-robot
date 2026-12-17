@@ -1,0 +1,15 @@
+Photos: TACO dataset (tacodataset.org), CC BY 4.0, cropped
+
+塑膠類	寶特瓶	taco_u_00535.jpg
+塑膠類	塑膠罐	taco_u_00519.jpg
+金屬類	鋁罐	taco_o_00489.jpg
+金屬類	鐵罐	taco_o_00021.jpg
+玻璃類	玻璃瓶	taco_o_00793.jpg
+玻璃類	啤酒瓶	taco_u_02618.jpg
+紙類	紙箱	taco_o_01165.jpg
+紙類	廢紙	taco_o_00850.jpg
+紙容器	紙杯	taco_u_00317.jpg
+紙容器	鋁箔包	taco_o_01498.jpg
+一般垃圾	衛生紙	taco_u_03592.jpg
+一般垃圾	零食包裝	taco_u_03535.jpg
+廚餘	蘋果核	taco_o_00092.jpg

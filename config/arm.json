@@ -1,0 +1,13 @@
+{
+ "說明": "手臂設定，數值沿用舊專案 ArmMachineForAI 的 C# 程式。port 用 `python -m eco_robot.arm.mirobot ports` 查；Windows 舊專案為 COM23 / COM6。newline 改成 \"\" 即與舊程式完全相同（不送換行）。",
+ "port": "auto",
+ "baudrate": 115200,
+ "newline": "\r\n",
+ "home_wait_s": 15,
+ "move_speed": 5000,
+ "sleep_s": 1.5,
+ "up_down_cm": 4,
+ "box_degrees": [0, -35, 40, 0, -90, 0],
+ "pump_on": 1000,
+ "pump_off": 0
+}

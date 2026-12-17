@@ -1,76 +1,12 @@
 {
   "version": "2.0.0",
   "tasks": [
-    {
-      "label": "1 快速測試（不載模型，約 1 秒）",
-      "type": "shell",
-      "command": ".venv-rag/bin/python -m pytest tests -q",
-      "group": {
-        "kind": "test",
-        "isDefault": true
-      },
-      "problemMatcher": []
-    },
-    {
-      "label": "2 語音端到端（合成語音，約 2 分鐘）",
-      "type": "shell",
-      "command": ".venv-rag/bin/python voice/e2e.py",
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
-      "label": "3 真人錄音重跑 A01（約 1 分鐘）",
-      "type": "shell",
-      "command": ".venv-rag/bin/python voice/replay_human.py A01",
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
-      "label": "4 問答題 v4（約 3 分鐘，結果存 eval/results/test4_llm_vscode.jsonl）",
-      "type": "shell",
-      "command": ".venv-rag/bin/python rag/evaluate.py test4 --llm --tag=_vscode --quiet && .venv-rag/bin/python -c \"import json;r=[json.loads(l) for l in open('eval/results/test4_llm_vscode.jsonl')];print(len(r),'題；判斷正確',sum(x['pred']==x['type'] for x in r))\"",
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
-      "label": "5 檢索比較（不載 LLM）",
-      "type": "shell",
-      "command": ".venv-rag/bin/python rag/evaluate.py test4 --ablation",
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
-      "label": "6 免按鍵切句測試（A01 錄音，約 2 分鐘）",
-      "type": "shell",
-      "command": ".venv-rag/bin/python voice/test_listen.py A01",
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
-      "label": "語音對話（免按鍵，直接說話）",
-      "type": "shell",
-      "command": ".venv-rag/bin/python voice/chat.py",
-      "problemMatcher": []
-    },
-    {
-      "label": "語音對話（按 Enter 錄音，吵雜環境用）",
-      "type": "shell",
-      "command": ".venv-rag/bin/python voice/chat.py --ptt",
-      "problemMatcher": []
-    },
-    {
-      "label": "文字問答",
-      "type": "shell",
-      "command": ".venv-rag/bin/python rag/ask.py ${input:question}",
-      "problemMatcher": []
-    }
-  ],
-  "inputs": [
-    {
-      "id": "question",
-      "type": "promptString",
-      "description": "問題",
-      "default": "高雄的寶特瓶要去瓶蓋嗎"
-    }
+    { "label": "1 全部測試（不需相機、手臂，約 20 秒）", "type": "shell", "command": ".venv\\Scripts\\python.exe -m pytest", "group": { "kind": "test", "isDefault": true }, "problemMatcher": [] },
+    { "label": "2 語音助理（打字＋模擬手臂）", "type": "shell", "command": ".venv\\Scripts\\python.exe -m eco_robot.voice.chat --text --arm sim", "problemMatcher": [] },
+    { "label": "3 語音助理（實機：D405＋WLKATA）", "type": "shell", "command": ".venv\\Scripts\\python.exe -m eco_robot.voice.chat --arm real", "problemMatcher": [] },
+    { "label": "4 圖片積木即時檢查", "type": "shell", "command": ".venv\\Scripts\\python.exe -m eco_robot.vision.blocks", "problemMatcher": [] },
+    { "label": "5 語音端到端評測（合成語音，約 2 分鐘）", "type": "shell", "command": ".venv\\Scripts\\python.exe scripts\\eval\\e2e.py", "group": "test", "problemMatcher": [] },
+    { "label": "6 問答驗證題 v6", "type": "shell", "command": ".venv\\Scripts\\python.exe scripts\\eval\\rag_evaluate.py test6 --llm --quiet", "group": "test", "problemMatcher": [] },
+    { "label": "7 程式檢查（ruff）", "type": "shell", "command": ".venv\\Scripts\\python.exe -m ruff check src scripts tests", "group": "test", "problemMatcher": [] }
   ]
 }
