@@ -335,7 +335,7 @@ def main():
     ap.add_argument("--county"); ap.add_argument("--level", default="國高中", choices=["國小", "國高中", "大專"])
     ap.add_argument("--voice", default="Hanhan"); ap.add_argument("--ptt", action="store_true"); ap.add_argument("--device", type=int)
     ap.add_argument("--text", action="store_true", help="用鍵盤打字代替說話，機器人照樣出聲回答（不需麥克風）")
-    ap.add_argument("--arm", choices=["sim", "photos", "dry", "real", "aruco-dry", "aruco"], help="接上分類手臂（見 eco_robot/voice/arm_link.py）")
+    ap.add_argument("--arm", choices=["sim", "photos", "dry", "real"], help="接上分類手臂（見 eco_robot/voice/arm_link.py）")
     ap.add_argument("--arm-detector", choices=["block", "yolo", "color"], default="color", help="dry／real：顏色積木（預設，紅綠藍黑黃五色）、圖片積木或垃圾分類模型")
     ap.add_argument("--arm-source", help="dry：改用離線影像資料夾（eco_robot.vision.handeye 存的格式），不接相機")
     a = ap.parse_args()

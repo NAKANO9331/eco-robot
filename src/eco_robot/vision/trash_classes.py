@@ -10,7 +10,7 @@ import os
 
 import numpy as np
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import DATASETS
 
 # YOLO 類別順序（訓練後不可再更動）
 CLASSES = ["paper", "paper_container", "plastic", "metal", "glass", "general", "food_waste"]
@@ -65,7 +65,7 @@ SAME_MAP = {**{c: c for c in CLASSES}, **{zh: c for c, zh in CLASS_ZH.items()}}
 
 PRESETS = {"taco": TACO_MAP, "zerowaste": ZEROWASTE_MAP, "same": SAME_MAP}
 
-DATASET_DIR = os.path.join(ROOT, "datasets", "trash_tw")
+DATASET_DIR = os.path.join(DATASETS, "trash_tw")
 
 
 # ---------------------------------------------------------------- YOLO 分割格式輸出

@@ -11,17 +11,14 @@ __pycache__/
 # ---------- 執行輸出
 out/
 
-# ---------- 外部執行檔（llama.cpp Windows 版，見 README「安裝」）
-third_party/
+# ---------- 只在本機的大檔，全部放在 local/（見 eco_robot/paths.py）
+#   local/data/          RAG 資料：環境部網站宣告「不得再授權」，只公開程式與網址；用 scripts/data 自行下載重建
+#   local/datasets/      分類模型訓練資料（scripts/train 重建）
+#   local/weights/       分類模型權重（scripts/train 重建；edwin 由 model_zoo 自動下載）
+#   local/third_party/   llama.cpp Windows 版（見 README「安裝」）
+local/
 
-# ---------- 資料：環境部網站宣告「不得再授權」，只公開程式與網址；請用 scripts/data 自行下載重建（沿用原專案：data/ 整個不入庫）
-data/
-
-# ---------- 分類模型：訓練資料與權重（scripts/train 重建）
-datasets/
-weights/
-
-# ---------- 錄音：真人錄音屬個人資料；合成語音可用 scripts/eval/make_voice_set*.py 重建
+# ---------- 錄音：真人錄音屬個人資料；合成語音可用 eco_robot.voice.tts.to_wav 重建
 eval/audio/
 eval/audio2/
 eval/audio_human/

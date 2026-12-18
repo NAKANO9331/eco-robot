@@ -1,16 +1,11 @@
-"""用法（在專案根目錄執行）：python scripts/eval/rag_evaluate.py dev|test|test6… [--llm] [--ablation] [--engine=v5] [--tag=名稱]。結果存 eval/results/。
---engine=v5：用改進前（P0 之前）的引擎 eco_robot/rag/engine_v5.py 當基準。"""
+"""用法（在專案根目錄執行）：python scripts/eval/rag_evaluate.py dev|test|test2…test7|dev_chat [--llm] [--ablation] [--tag=名稱]。結果存 eval/results/。"""
 import json, re, sys, time
 from pathlib import Path
-ENGINE = next((a[9:] for a in sys.argv if a.startswith("--engine=")), "")
-if ENGINE:
-    exec("from eco_robot.rag.engine_%s import *" % ENGINE)
-else:
-    from eco_robot.rag.engine import *
+from eco_robot.rag.engine import *
 split = sys.argv[1]; LLM = "--llm" in sys.argv
 QF = {"test2": "eval/questions/questions_v2.jsonl", "test3": "eval/questions/questions_v3.jsonl", "test4": "eval/questions/questions_v4.jsonl", "test5": "eval/questions/questions_v5.jsonl", "test6": "eval/questions/questions_v6.jsonl", "test7": "eval/questions/questions_v7.jsonl", "dev_chat": "eval/questions/chat_dev.jsonl"}[split] if split in ("test2", "test3", "test4", "test5", "test6", "test7", "dev_chat") else "eval/questions/questions.jsonl"
 Q = [x for x in map(json.loads, open(QF, encoding="utf-8")) if split == "all" or x["split"] == split]
-TAG = next((a[6:] for a in sys.argv if a.startswith("--tag=")), "") + ("_" + ENGINE if ENGINE else "")
+TAG = next((a[6:] for a in sys.argv if a.startswith("--tag=")), "")
 QUIET = "--quiet" in sys.argv
 if "--no-gate" in sys.argv:  # 關掉相關度門檻，用來和加門檻前比較
     CONF["min_score"] = None

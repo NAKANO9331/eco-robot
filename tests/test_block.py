@@ -6,7 +6,7 @@ import sys
 import numpy as np
 import pytest
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import DATASETS, ROOT
 from eco_robot.vision import blocks as bv  # noqa: E402
 from eco_robot.vision import handeye  # noqa: E402
 
@@ -108,7 +108,7 @@ def test_make_synthetic_cli(tmp_path):
     assert sorted(o["cls"] for o in objs) == sorted(k for k, *_ in bv.SYN_PICTURES)
 
 
-DATASET = os.path.join(ROOT, "datasets", "trash_tw", "images")
+DATASET = os.path.join(DATASETS, "trash_tw", "images")
 
 
 @pytest.mark.skipif(not os.path.isdir(DATASET), reason="沒有 datasets/trash_tw")

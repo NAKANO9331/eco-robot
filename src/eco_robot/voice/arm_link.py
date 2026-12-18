@@ -17,10 +17,9 @@ import time
 from eco_robot.paths import ROOT
 
 # sim：假桌面；photos：實拍照片跑辨識（假座標）；dry／real：Hand-eye 實機（D405＋手眼標定＋WLKATA 直角座標），dry 手臂只印指令；
-# aruco-dry／aruco：舊的 ArUco 標定＋角度模式手臂。除了 real、aruco 以外，手臂都不連線。
+# 除了 real 以外，手臂都不連線。
 MODES = {"sim": ["--scene", "sim", "--dry"], "photos": ["--scene", "photos", "--dry"],
-         "dry": ["--scene", "handeye", "--dry"], "real": ["--scene", "handeye"],
-         "aruco-dry": ["--scene", "camera", "--dry"], "aruco": ["--scene", "camera"]}
+         "dry": ["--scene", "handeye", "--dry"], "real": ["--scene", "handeye"]}
 NUM_ZH = {1: "一", 2: "兩", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八", 9: "九", 10: "十"}
 ZH = {"paper": "紙類", "paper_container": "紙容器", "plastic": "塑膠類", "metal": "金屬類",
       "glass": "玻璃類", "general": "一般垃圾", "food_waste": "廚餘"}

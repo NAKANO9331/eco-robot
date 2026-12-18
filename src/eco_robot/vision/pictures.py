@@ -21,9 +21,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import DATASETS, ROOT
 
-DATA = os.path.join(ROOT, "datasets", "trash_tw")
+DATA = os.path.join(DATASETS, "trash_tw")
 NAMES = ["paper", "paper_container", "plastic", "metal", "glass", "general", "food_waste"]
 ZH = {"paper": "紙類", "paper_container": "紙容器", "plastic": "塑膠類", "metal": "金屬類", "glass": "玻璃類",
       "general": "一般垃圾", "food_waste": "廚餘"}

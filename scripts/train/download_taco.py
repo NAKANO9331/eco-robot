@@ -22,14 +22,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image, ImageOps
 
-from eco_robot.paths import ROOT as PROJECT_ROOT
+from eco_robot.paths import DATASETS
 from eco_robot.vision.trash_classes import CLASSES, DATASET_DIR, TACO_MAP, coco_polygon_to_yolo, split_of, write_data_yaml, yolo_line
 
 ANN_URLS = {
     "official": "https://raw.githubusercontent.com/pedropro/TACO/master/data/annotations.json",
     "unofficial": "https://raw.githubusercontent.com/pedropro/TACO/master/data/annotations_unofficial.json",
 }
-CACHE = os.path.join(PROJECT_ROOT, "datasets", "_cache", "taco")
+CACHE = os.path.join(DATASETS, "_cache", "taco")
 UA = {"User-Agent": "Mozilla/5.0 (eco-robot dataset downloader)"}
 
 

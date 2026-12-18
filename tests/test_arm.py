@@ -151,7 +151,7 @@ def test_server_scan_and_sort(link, tmp_path):
     b.handle("去撿寶特瓶"); b.handle("對"); link.wait_idle(); b.announce()
     assert said[-1] == "桌上沒有找到要撿的東西。"  # 塑膠類已經撿完
     b.handle("把桌上的東西分類"); b.handle("對"); link.wait_idle(); b.announce()
-    assert said[-1] == "撿好了，一個金屬類、一個紙容器已經放進回收桶。"  # 一般垃圾、廚餘不撿
+    assert said[-1] in ("撿好了，一個金屬類、一個紙容器已經放進回收桶。", "撿好了，一個紙容器、一個金屬類已經放進回收桶。")  # 一般垃圾、廚餘不撿；由近到遠撿，順序不限
     b.handle("看看桌上有什麼")
     assert said[-1] == "桌上有一個一般垃圾、一個廚餘。這些我都不能撿。"
 

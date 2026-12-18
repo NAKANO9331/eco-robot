@@ -7,7 +7,7 @@ import re
 ACTIONS = {"pick_and_place", "scan", "go_home", "pause", "resume", "stop"}
 NUM = {"一": 1, "兩": 2, "二": 2, "三": 3, "四": 4, "五": 5}
 
-# 手臂能撿的類別（與 eco_robot/vision/trash_classes.py、config/bins.json 的 pick 相同）
+# 手臂能撿的類別（與 eco_robot/arm/server.py 的 PICKABLE、config/handeye.json 的 drop_zones 相同）
 PICKABLE = ("paper", "paper_container", "plastic", "metal", "glass")
 CLASS_ZH = {"paper": "紙類", "paper_container": "紙容器", "plastic": "塑膠類", "metal": "金屬類", "glass": "玻璃類"}
 # 說法 → 類別。依序比對，比對到就挖掉，避免「鋁箔包」又被當成「鋁箔」、「玻璃瓶」又被當成「瓶子」

@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-from eco_robot.paths import ROOT as PROJECT_ROOT
+from eco_robot.paths import DATA
 
 if sys.platform == "win32":
     _icu = ctypes.WinDLL("icu.dll")
@@ -67,7 +67,7 @@ def _is_word(w):
     """語料裡常見的詞（家裡、花瓶、金屬…）不是聽錯的地名。"""
     global _common
     if _common is None:
-        p = PROJECT_ROOT / "data/processed/corpus.jsonl"
+        p = DATA / "processed/corpus.jsonl"
         _common = "\n".join(json.loads(l)["text"] for l in p.read_text(encoding="utf-8").splitlines())
     return _common.count(w) >= 2
 

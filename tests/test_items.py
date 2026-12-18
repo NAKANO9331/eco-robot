@@ -5,11 +5,11 @@ import types
 
 import pytest
 
-from eco_robot.paths import ROOT as R
+from eco_robot.paths import DATA
 from eco_robot.rag import items, safety
 from eco_robot.rag.engine import PLACES
 
-CORPUS = R / "data/processed/corpus.jsonl"
+CORPUS = DATA / "processed/corpus.jsonl"
 need_corpus = pytest.mark.skipif(not CORPUS.exists(), reason="語料不在倉庫中，需先跑 scripts/data/build_corpus.py")
 
 
