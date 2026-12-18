@@ -29,9 +29,9 @@ from typing import Optional
 
 import numpy as np
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import ROOT, WEIGHTS
 
-ZOO_DIR = os.path.join(ROOT, "weights", "zoo")
+ZOO_DIR = os.path.join(WEIGHTS, "zoo")
 
 RECYCLABLE = ["paper", "paper_container", "plastic", "metal", "glass"]
 
@@ -53,7 +53,7 @@ MAPS = {
 
 GH = "https://github.com/{repo}/raw/HEAD/{path}"
 ZOO = {
-    "own":      dict(kind="seg", file=os.path.join(ROOT, "weights", "trash_seg.pt"), url=None,
+    "own":      dict(kind="seg", file=os.path.join(WEIGHTS, "trash_seg.pt"), url=None,
                      note="自己訓練（train_yolo.py）"),
     "edwin":    dict(kind="seg", file=os.path.join(ZOO_DIR, "edwin_yolo11m_seg.pt"),
                      url=[GH.format(repo="Edwinkjohnson/Waste_Analysis_Computer_Vision",

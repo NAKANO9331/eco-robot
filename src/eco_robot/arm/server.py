@@ -9,18 +9,17 @@
     {"intent": "stop"} / {"intent": "pause"} / {"intent": "resume"} / {"intent": "go_home"}
   本程式 → 語音端（事件）
     {"event": "ready", ...}  {"event": "picking", ...}  {"event": "placed", ...}
-    {"event": "done", "reason": "done|clear|stuck|stopped|error", "picked": {...}, "left": n}
+    {"event": "done", "reason": "done|clear|stuck|stopped|camera_moved|error", "picked": {...}, "left": n}
     {"event": "busy"} {"event": "paused"} {"event": "resumed"} {"event": "stopped"} {"event": "home"}
 
 stdout 只放上面的 JSON；手臂指令與其他訊息都印到 stderr（終端看得到）。
 
 桌面來源（--scene）：
-  handeye  ★實機：D405＋Hand-eye 手眼標定（vision/handeye.py），--detector block（貼圖片的積木，vision/blocks.py）、yolo（垃圾分類）或 color（顏色積木）
-           手臂用 WLKATA Mirobot 直角座標（arm/wlkata.py），設定在 config/handeye.json
-  camera   RealSense＋ArUco 標定（vision/locate_objects.py），手臂用舊專案移植的角度模式（arm/mirobot.py）
+  handeye  ★實機：D405＋自我標定（vision/handeye.py），--detector color（五色積木，預設）、block（貼圖片的積木，vision/blocks.py）或 yolo（垃圾分類）
   photos   拿 assets/demo_photos 的實拍照片跑辨識模型，物體放到撿取區的假座標（不需相機）
   sim      假的桌面（--objects 指定），不需模型（測語音流程最快）
---source 資料夾：handeye／camera 改用離線影像。--dry：手臂不連線，只印指令。
+手臂一律用 WLKATA Mirobot＋夾爪（arm/wlkata.py，設定在 config/handeye.json）；sim、photos 一律乾跑。
+--source 資料夾：handeye 改用離線影像。--dry：手臂不連線，只印指令。
 
     python -m eco_robot.arm.server --scene sim --dry          # 手動測試：輸入一行 JSON，例如
     {"intent": "pick_and_place", "classes": ["plastic"], "quantity": "all"}
@@ -32,7 +31,6 @@ import os
 import random
 import sys
 import threading
-import time
 
 from eco_robot.paths import ROOT
 
@@ -44,10 +42,10 @@ for s in (PROTO, sys.stderr):
     except AttributeError:
         pass
 
-from eco_robot.arm.mirobot import ArmError, MirobotArm, reachable  # noqa: E402
 from eco_robot.arm.wlkata import Unsafe  # noqa: E402
 
 M2CM = 100.0
+PICKABLE = ["paper", "paper_container", "plastic", "metal", "glass"]   # 手臂撿的類別：5 類可回收物（同 voice/commands.py）
 CLASS_ZH = {"paper": "紙類", "paper_container": "紙容器", "plastic": "塑膠類", "metal": "金屬類",
             "glass": "玻璃類", "general": "一般垃圾", "food_waste": "廚餘"}
 _lock = threading.Lock()
@@ -64,13 +62,10 @@ def emit(**kw):
         PROTO.flush()
 
 
-def load_bins():
-    with open(os.path.join(ROOT, "config", "bins.json"), encoding="utf-8") as fh:
-        cfg = json.load(fh)
-    return cfg.get("bins", {}), cfg.get("pick", ["paper", "paper_container", "plastic", "metal", "glass"])
+class ArmError(Exception):
+    """這一個物體撿不了（到不了、放置格滿了）：換下一個，最後回報。"""
 
 
-# ============================================================ 停止與暫停
 class Aborted(Exception):
     pass
 
@@ -95,68 +90,6 @@ class Control:
 
 
 # ============================================================ 手臂
-class VoiceArm(MirobotArm):
-    """等待改成可以被「停止／暫停」打斷。乾跑時每步只等 dry_sleep 秒（讓測試時來得及喊停）。"""
-
-    def __init__(self, ctl, port=None, dry_run=False, dry_sleep=0.3):
-        self.ctl, self.dry_sleep = ctl, dry_sleep
-        super().__init__(port, dry_run=dry_run)
-
-    def sleep(self, s=None):
-        s = self.cfg["sleep_s"] if s is None else s
-        if self.dry_run:
-            s = min(s, self.dry_sleep)
-        end = time.time() + s
-        while True:
-            self.ctl.checkpoint()
-            left = end - time.time()
-            if left <= 0:
-                return
-            time.sleep(min(0.05, left))
-
-
-class AngleDriver:
-    """arm/mirobot.py（舊 C# 移植：角度模式 G-code、自己的逆運動學，cm）。分類桶在 config/bins.json（公尺）。"""
-    name = "angle"
-
-    def __init__(self, ctl, a):
-        self.arm = VoiceArm(ctl, a.port, dry_run=a.dry, dry_sleep=a.dry_sleep)
-        self.bins, pick = load_bins()
-        self.allowed = [c for c in pick if c in self.bins]
-        self.press = a.press_cm
-
-    def start(self):
-        self.arm.init_action_shake()
-        self.arm.arm_back_to_box()
-
-    def target(self, o):
-        sp = o.get("suction")
-        if sp is None or self.bins.get(o["cls"]) is None:
-            return None
-        x, y, z = sp["x"] * M2CM, sp["y"] * M2CM, sp["z"] * M2CM - self.press
-        return (x, y, z) if reachable(x, y, z) else None
-
-    def pick_place(self, o, t):
-        bx, by, bz = (v * M2CM for v in self.bins[o["cls"]])
-        self.arm.pick_up_on_xy(*t)
-        self.arm.put_down_on_xy(bx, by, bz)
-
-    def park(self):
-        self.arm.arm_back_to_box()
-
-    def sleep(self, s):
-        self.arm.sleep(s)
-
-    def on_abort(self):
-        self.arm.arm_pumping(False)
-
-    def pump_off(self):
-        self.arm.arm_pumping(False)
-
-    def close(self):
-        self.arm.close()
-
-
 class WlkataDriver:
     """arm/wlkata.py（Hand-eye 實機：WLKATA Mirobot 直角座標，mm）。放置點在 config/handeye.json 的 drop_zones。"""
     name = "wlkata"
@@ -165,8 +98,7 @@ class WlkataDriver:
         from eco_robot.arm.wlkata import WlkataArm
         self.cfg, self.placed = cfg, []
         self.arm = WlkataArm(cfg, a.port, dry_run=a.dry, checkpoint=ctl.checkpoint, dry_sleep=a.dry_sleep)
-        _, pick = load_bins()
-        self.allowed = [c for c in pick if c in cfg["drop_zones"]]
+        self.allowed = [c for c in PICKABLE if c in cfg["drop_zones"]]
         self.plan_once = cfg.get("sort_plan", "once") == "once"   # 看一次桌面，記下全部位置再連續撿
 
     def start(self):
@@ -251,11 +183,12 @@ class WlkataDriver:
 
 
 # ============================================================ 桌面來源
-def fake_object(cls, conf, x, y, bins, h=0.03):
-    """撿取區上的物體（公尺），格式同 TrashLocator.locate 的輸出。"""
-    return dict(cls=cls, zh=CLASS_ZH.get(cls, cls), conf=round(conf, 3), center=[x, y, h / 2],
-                size=[0.06, 0.06, h], suction=dict(x=x, y=y, z=h, flat=True), bin=bins.get(cls),
-                depth_ok=True)
+def fake_object(cls, conf, x, y, h=0.02, z_table=65.0):
+    """撿取區上的物體（x、y 公尺，手臂座標），格式同 HandEyeLocator.locate 的輸出（robot_mm：頂面中心 mm）。"""
+    z = z_table + h * 1000
+    return dict(cls=cls, zh=CLASS_ZH.get(cls, cls), conf=round(conf, 3), center=[x, y, (z + z_table) / 2000],
+                robot_mm=[round(x * 1000, 1), round(y * 1000, 1), z], yaw_deg=0.0,
+                suction=dict(x=x, y=y, z=z / 1000, flat=True), depth_ok=True, note="")
 
 
 def zone_xy(i, n):
@@ -272,7 +205,7 @@ class SimScene:
     """假的桌面。spec 例：'plastic*2,metal,paper_container,general'。撿起來的物體從桌面消失。"""
     name = "sim"
 
-    def __init__(self, spec, bins, seed=0):
+    def __init__(self, spec, seed=0):
         rnd = random.Random(seed)
         names = []
         for part in filter(None, (p.strip() for p in spec.split(","))):
@@ -280,7 +213,7 @@ class SimScene:
             if cls not in CLASS_ZH:
                 raise SystemExit(f"未知類別 {cls}，可用：{', '.join(CLASS_ZH)}")
             names += [cls] * int(n or 1)
-        self.table = [fake_object(c, rnd.uniform(0.6, 0.95), *zone_xy(i, len(names)), bins)
+        self.table = [fake_object(c, rnd.uniform(0.6, 0.95), *zone_xy(i, len(names)))
                       for i, c in enumerate(names)]
 
     def refresh(self):
@@ -301,7 +234,7 @@ class PhotoScene(SimScene):
     桌面撿空了，下次掃描或下指令時換下一張。"""
     name = "photos"
 
-    def __init__(self, folder, model, bins, device=None, conf=0.35):
+    def __init__(self, folder, model, device=None, conf=0.35):
         import glob
 
         from eco_robot.vision.model_zoo import load_detector
@@ -310,7 +243,7 @@ class PhotoScene(SimScene):
             raise SystemExit(f"{folder} 沒有照片")
         print(f"載入辨識模型 {model}…")
         self.det = load_detector(model, conf, device)
-        self.bins, self.idx, self.table, self.photo = bins, -1, [], None
+        self.idx, self.table, self.photo = -1, [], None
 
     def refresh(self):
         if self.table:
@@ -325,7 +258,7 @@ class PhotoScene(SimScene):
             x1, y1, x2, y2 = (float(t) for t in d.box)
             u, v = (x1 + x2) / 2 / W, (y1 + y2) / 2 / H
             # 畫面上方＝離手臂遠（x 大），畫面左邊＝ y 正
-            self.table.append(fake_object(d.cls, float(d.conf), round(0.23 - 0.08 * v, 4), round(0.07 - 0.14 * u, 4), self.bins))
+            self.table.append(fake_object(d.cls, float(d.conf), round(0.23 - 0.08 * v, 4), round(0.07 - 0.14 * u, 4)))
         print(f"桌面照片：{self.photo}，偵測到 " +
               ("、".join(f"{o['zh']}({o['conf']:.2f})" for o in self.table) or "（沒有）"))
 
@@ -405,30 +338,18 @@ def handeye_scene(a, cfg):
     return scene
 
 
-def aruco_scene(a):
-    from eco_robot.vision.camera_rs import open_camera
-    from eco_robot.vision.locate_objects import TrashLocator, draw
-    loc = TrashLocator(a.model, conf=0.4, device=a.device)
-    src = open_camera(a.source)
-    return CameraScene("camera", src, lambda c, d: (lambda objs: (objs, draw(c, objs, loc.cam)))(loc.locate(c, d)),
-                       a.settle, a.avg, dry=a.dry)
-
-
 # ============================================================ 指令執行
 class Server:
     def __init__(self, a):
         self.a = a
         self.ctl = Control()
-        bins, _ = load_bins()
-        if a.scene == "handeye":
-            from eco_robot.vision import handeye
-            cfg = handeye.load_config()
-            self.driver = WlkataDriver(self.ctl, a, cfg)
-            self.scene = handeye_scene(a, cfg)
-        else:
-            self.driver = AngleDriver(self.ctl, a)
-            self.scene = (SimScene(a.objects, bins, a.seed) if a.scene == "sim" else
-                          PhotoScene(a.photos, a.model, bins, a.device) if a.scene == "photos" else aruco_scene(a))
+        from eco_robot.vision import handeye
+        cfg = handeye.load_config()
+        if a.scene != "handeye":
+            a.dry = True                                   # 假桌面、照片：手臂一律乾跑
+        self.driver = WlkataDriver(self.ctl, a, cfg)
+        self.scene = (handeye_scene(a, cfg) if a.scene == "handeye" else SimScene(a.objects, a.seed) if a.scene == "sim"
+                      else PhotoScene(a.photos, a.model, a.device))
         self.allowed = self.driver.allowed
         self.job = None
         self.driver.start()
@@ -552,7 +473,7 @@ class Server:
                     break
                 emit(event="picking", cls=o["cls"], zh=o["zh"], item=o.get("raw", "") if o.get("source") == "block" else "",
                      conf=round(o["conf"], 2),
-                     xyz=[round(float(v), 1) for v in t], unit="cm" if self.driver.name == "angle" else "mm")
+                     xyz=[round(float(v), 1) for v in t], unit="mm")
                 self.driver.occupied = getattr(self.scene, "occupied", [])
                 try:
                     self.driver.pick_place(o, t)
@@ -724,20 +645,19 @@ def main(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scene", choices=["sim", "photos", "handeye", "camera"], default="sim")
+    ap.add_argument("--scene", choices=["sim", "photos", "handeye"], default="sim")
     ap.add_argument("--detector", choices=["block", "yolo", "color"], default="color", help="handeye 用：顏色積木（預設）、圖片積木或垃圾分類模型")
     ap.add_argument("--block-refs", help="圖片積木的參考圖資料夾（預設 config/handeye.json 的 block.refs）")
     ap.add_argument("--objects", default="plastic*2,metal,paper_container,glass,general,food_waste",
                     help="sim 桌面上的物體，例：plastic*2,metal,general")
     ap.add_argument("--photos", default=os.path.join(ROOT, "assets", "demo_photos"))
-    ap.add_argument("--source", default=None, help="handeye／camera：離線影像資料夾（預設接相機）")
+    ap.add_argument("--source", default=None, help="handeye：離線影像資料夾（預設接相機）")
     ap.add_argument("--model", default="own+edwin")
     ap.add_argument("--device", default=None)
     ap.add_argument("--port", default=None, help="手臂序列埠（預設看設定檔）")
     ap.add_argument("--dry", action="store_true", help="不連接手臂，只印出指令")
     ap.add_argument("--dry-sleep", type=float, default=0.3, help="乾跑時每步等幾秒")
     ap.add_argument("--min-conf", type=float, default=0.5)
-    ap.add_argument("--press-cm", type=float, default=0.3, help="camera（角度模式）：吸盤多壓幾 cm")
     ap.add_argument("--avg", type=int, default=5, help="深度取幾張中位數")
     ap.add_argument("--settle", type=float, default=1.0, help="手臂收回後等幾秒再拍照")
     ap.add_argument("--seed", type=int, default=0)

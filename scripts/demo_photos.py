@@ -3,13 +3,12 @@
 ==========================
     python scripts/demo_photos.py                 # 全部
     python scripts/demo_photos.py detect          # 1. 可回收物辨識：own+edwin 在 assets/demo_photos 上的結果
-    python scripts/demo_photos.py arm             # 2. 手臂指令：從物體座標算出六軸角度與 G-code（不連手臂）
+    python scripts/demo_photos.py arm             # 2. 手臂指令：夾爪撿一塊積木放進放置格的動作序列（不連手臂）
     python scripts/demo_photos.py metrics         # 3. 訓練與模型比較的成績
 
 輸出存在 out/demo_results/。
 """
 import glob
-import json
 import os
 import sys
 
@@ -39,22 +38,16 @@ def demo_detect(spec="own+edwin"):
 
 
 def demo_arm():
-    from eco_robot.arm.mirobot import MirobotArm, calc_degree
-    with open(os.path.join(ROOT, "config", "bins.json"), encoding="utf-8") as fh:
-        bins = json.load(fh)["bins"]
-    obj = (0.20, 0.00, 0.12)                  # 假設相機定位到一個鋁罐頂面 (m)
-    bin_ = bins["metal"]
+    from eco_robot.arm.wlkata import WlkataArm
+    from eco_robot.vision import handeye
+    cfg = handeye.load_config()
+    block, drop = (200.0, 0.0, 85.0), cfg["drop_zones"]["metal"]   # 假設相機定位到一塊藍色積木（頂面中心，mm）
     print("\n=== 2. 手臂指令（乾跑，不連手臂）===")
-    print(f"相機定位：鋁罐頂面 {obj} m → 吸取；金屬類分類桶 {bin_} m")
-    x, y, z = (v * 100 for v in obj)
-    print(f"逆運動學 ({x:.0f}, {y:.0f}, {z:.0f}) cm → 六軸角度 {calc_degree(x, y, z)}")
-    print(f"超出範圍的例子 (40, 0, 5) cm → {calc_degree(40, 0, 5) or '到不了，拒絕移動'}")
-    arm = MirobotArm(dry_run=True)
-    arm.init_action_shake()
-    arm.arm_back_to_box()
-    arm.pick_up_on_xy(x, y, z - 0.3)
-    arm.put_down_on_xy(*(v * 100 for v in bin_))
-    arm.arm_back_to_box()
+    print(f"相機定位：積木頂面 {block} mm、角度 20° → 夾起；金屬類放置格 {drop[:2]} mm")
+    arm = WlkataArm(cfg, None, dry_run=True, dry_sleep=0)
+    arm.park()
+    arm.pick_and_place(block, drop, yaw=20.0)
+    arm.park()
 
 
 def demo_metrics():

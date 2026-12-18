@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import DATA, ROOT
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -135,7 +135,7 @@ class Result:
 
 class Rag:
     def __init__(self, llm=True, dense=True, rerank=True):
-        self.docs = [d for d in map(json.loads, (ROOT / "data/processed/corpus.jsonl").read_text(encoding="utf-8").splitlines()) if d["index"]]
+        self.docs = [d for d in map(json.loads, (DATA / "processed/corpus.jsonl").read_text(encoding="utf-8").splitlines()) if d["index"]]
         self.texts = [d["title"] + "\n" + d["text"] for d in self.docs]
         self.bm = BM25(self.texts)
         self.counties = {d["county"] for d in self.docs}
@@ -155,7 +155,7 @@ class Rag:
 
     def _vectors(self):
         key = hashlib.sha256((MODELS["emb"][1] + "\0".join(self.texts)).encode()).hexdigest()[:16]
-        p = ROOT / ("data/index/%s.npy" % key); p.parent.mkdir(exist_ok=True)
+        p = DATA / ("index/%s.npy" % key); p.parent.mkdir(exist_ok=True)
         if not p.exists():
             for old in p.parent.glob("*.npy"):
                 old.unlink()

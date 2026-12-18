@@ -23,7 +23,7 @@ from collections import Counter
 
 from ultralytics import YOLO
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import ROOT, WEIGHTS
 from eco_robot.vision.trash_classes import CLASS_ZH, CLASSES, DATASET_DIR
 
 
@@ -106,7 +106,7 @@ def main(a):
                     fliplr=0.5, flipud=0.1, degrees=10, scale=0.5,
                     hsv_h=0.015, hsv_s=0.6, hsv_v=0.4, mosaic=1.0, copy_paste=0.3)
     best = os.path.join(run_dir, "weights", "best.pt")
-    dst = os.path.join(ROOT, "weights", "trash_seg.pt")
+    dst = os.path.join(WEIGHTS, "trash_seg.pt")
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     shutil.copy(best, dst)
     m = YOLO(dst).val(data=data, imgsz=a.imgsz, device=device, workers=a.workers, verbose=True)

@@ -30,7 +30,7 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import DATASETS
 from eco_robot.vision.trash_classes import (
     CLASS_ZH,
     CLASSES,
@@ -42,7 +42,7 @@ from eco_robot.vision.trash_classes import (
     yolo_line,
 )
 
-CACHE = os.path.join(ROOT, "datasets", "_cache")
+CACHE = os.path.join(DATASETS, "_cache")
 
 # ---------------------------------------------------------------- 類別對應
 # Open Images V7（有分割標註的類別名稱）→ 臺灣分類

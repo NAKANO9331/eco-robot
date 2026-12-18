@@ -18,27 +18,27 @@ eco-robot/
 │  ├─ paths.py               專案路徑（全部程式從這裡取路徑）
 │  ├─ voice/                 語音：收音、語音辨識、對話主程式 chat.py、指令解析、語音合成、連接手臂
 │  ├─ rag/                   問答：檢索、重排序、Gemma 作答（llama.cpp）、地名容錯、安全檢查
-│  ├─ arm/                   手臂：指令伺服程式 server.py、WLKATA＋夾爪驅動 wlkata.py、舊 Mirobot 角度驅動
+│  ├─ arm/                   手臂：指令伺服程式 server.py、WLKATA＋夾爪驅動 wlkata.py
 │  └─ vision/                視覺：相機定位 handeye.py、自我標定 selfcal.py、桌面幾何 table.py、
-│                            相機碰動檢查 camera_check.py；圖片積木、垃圾分類模型（備用）
+│                            相機碰動檢查 camera_check.py；圖片積木 blocks.py、垃圾分類模型 model_zoo.py
 ├─ config/                   所有設定
-│  ├─ rag.json               問答檢索參數
 │  ├─ handeye.json           相機、手臂、夾爪、五色積木、撿取範圍、放置格、標定點
+│  ├─ rag.json               問答檢索參數
 │  ├─ calibration/           標定 hand_eye_calib.npz、標定時的參考照片（相機碰動檢查、範圍來源）
 │  ├─ block_refs/            圖片積木的參考圖（<類別>/<物品名>_*.png）
-│  └─ arm.json、bins.json、markers_world.json、model_trust.json   舊 ArUco 路線與分類模型設定
+│  └─ model_trust.json       垃圾分類模型集成的各類權重
 ├─ scripts/                  開發工具（不屬於執行時程式）
+│  ├─ calibration/handeye/   self_calib.py 自我標定、arm_check.py 實機檢查
 │  ├─ data/                  下載官方資料、建立 RAG 語料、產生資料清冊
-│  ├─ train/                 準備資料集、訓練與比較分類模型
-│  ├─ eval/                  問答與語音評測、出題、盲評
-│  └─ calibration/           handeye/self_calib.py 自我標定、handeye/arm_check.py 實機檢查；舊 ArUco 標定
+│  ├─ eval/                  問答（rag_evaluate）與語音（e2e、voice_evaluate、錄音）評測
+│  ├─ train/                 準備資料集、訓練與比較垃圾分類模型
+│  └─ demo_photos.py         離線演示（不需相機和手臂）
 ├─ tests/                    自動測試（不需相機、手臂、麥克風）
-├─ docs/                     文件
+├─ eval/                     評測題目、凍結紀錄、測試錄音
 ├─ assets/                   列印用積木照片 block_pictures/、示範照片 demo_photos/
-├─ data/                     RAG 語料與向量索引（原始資料不入庫）
-├─ eval/                     評測題目、凍結紀錄、測試錄音與結果
-├─ datasets/、weights/        分類模型訓練資料與權重（不入庫）
-├─ third_party/llama.cpp/    作答模型執行檔（不入庫）
+├─ docs/                     文件（不入庫）
+├─ local/                    只在本機的大檔（不入庫）：
+│                            data/ RAG 語料與向量索引、datasets/ weights/ 分類模型、third_party/llama.cpp/
 ├─ out/                      執行輸出：指令紀錄、相機截圖、llama-server 紀錄（不入庫）
 ├─ pyproject.toml            套件、相依套件、pytest、ruff 設定
 ├─ requirements.lock.txt     實際安裝的版本（重現環境用）
@@ -58,7 +58,7 @@ E:\Python313\python.exe -m venv .venv
 #    要完全重現目前的版本：pip install -r requirements.lock.txt --extra-index-url https://download.pytorch.org/whl/cu126 ，再 pip install -e . --no-deps
 
 # 2. llama.cpp：從 https://github.com/ggml-org/llama.cpp/releases 下載 Windows CUDA 12 版，
-#    解壓到 third_party\llama.cpp\，確認有 third_party\llama.cpp\llama-server.exe
+#    解壓到 local\third_party\llama.cpp\，確認有 local\third_party\llama.cpp\llama-server.exe
 
 # 3. 第一次執行先連網下載模型（作答約 5 GB、語音辨識約 3 GB、向量與重排序約 1.6 GB），之後可離線
 $env:HF_HUB_OFFLINE="0"; .venv\Scripts\python.exe -m eco_robot.rag.ask 寶特瓶要去瓶蓋嗎
@@ -66,7 +66,7 @@ $env:HF_HUB_OFFLINE="0"; .venv\Scripts\python.exe -c "from eco_robot.voice impor
 Remove-Item Env:HF_HUB_OFFLINE
 ```
 
-- 語料、分類模型權重和訓練資料不入庫，要從頭重建見下面「資料與模型」。
+- 語料、分類模型權重和訓練資料都在 `local/`，不入庫，要從頭重建見下面「資料與模型」。
 - 文字一律以 UTF-8 讀寫；自己在終端機執行時先 `$env:PYTHONUTF8="1"`。
 - 顯示記憶體只有 4 GB：語音模式把語音辨識、向量、重排序放顯示卡，作答模型放 CPU；分類模型預設用 CPU。
 
@@ -117,7 +117,6 @@ Remove-Item Env:HF_HUB_OFFLINE
 | `config/calibration/hand_eye_ref.png`、`regions_ref.png` | 標定時的空桌照片：相機碰動檢查、撿取範圍與放置格的來源 |
 | `config/block_refs/` | 圖片積木參考圖；目前是 `assets/block_pictures` 13 張照片的原圖 |
 | `config/model_trust.json` | 分類模型集成時各類的權重 |
-| `config/arm.json`、`bins.json`、`markers_world.json` | 舊 ArUco＋角度模式手臂（`--arm aruco`）用 |
 
 可選的環境變數（預設都會自動判斷）：`ECO_DEVICE`（向量與重排序用 cuda／cpu）、`ECO_ASR_DEVICE`（語音辨識）、`ECO_LLM_PORT`（llama-server 連接埠，預設 8089）、`ECO_LLAMA_SERVER`（llama-server.exe 位置）。
 
@@ -136,9 +135,9 @@ Remove-Item Env:HF_HUB_OFFLINE
 
 | 項目 | 重建方式 | 授權與限制 |
 |---|---|---|
-| RAG 語料 `data/` | `scripts/data/collect.py` → `collect_counties.py` → `build_corpus.py` → `report.py` | 環境部網站宣告須註明出處、**不得再授權**，所以只公開程式與網址；來源見 `docs/資料清冊.md` |
-| 分類模型訓練資料 `datasets/` | `scripts/train/prepare_data.py`（需 `pip install -e ".[train]"`） | TACO（CC BY 4.0）、Open Images V7、ZeroWaste-f（CC BY-NC 4.0） |
-| 分類模型權重 `weights/` | `scripts/train/train_yolo.py`；edwin 權重由 `model_zoo` 自動下載 | edwin 權重授權未註明，僅供學習研究 |
+| RAG 語料 `local/data/` | `scripts/data/collect.py` → `collect_counties.py` → `build_corpus.py` → `report.py` | 環境部網站宣告須註明出處、**不得再授權**，所以只公開程式與網址；來源見 `docs/資料清冊.md` |
+| 分類模型訓練資料 `local/datasets/` | `scripts/train/prepare_data.py`（需 `pip install -e ".[train]"`） | TACO（CC BY 4.0）、Open Images V7、ZeroWaste-f（CC BY-NC 4.0） |
+| 分類模型權重 `local/weights/` | `scripts/train/train_yolo.py`；edwin 權重由 `model_zoo` 自動下載 | edwin 權重授權未註明，僅供學習研究 |
 | 積木照片 `assets/block_pictures/` | `python -m eco_robot.vision.pictures` | TACO 實拍照片（CC BY 4.0），列印頁已附出處 |
 | 語言、語音模型 | 第一次執行時從 Hugging Face 下載 | 不使用中國背景的模型，清單與查證見 `docs/模型來源.md` |
 
