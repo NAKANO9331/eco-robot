@@ -78,7 +78,16 @@ class WlkataArm:
         if not self.dry_run:
             self.arm.homing()
             self.arm.speed(self.cfg["speed"])
+        self._spd = self.cfg["speed"]
         self.wait_idle(60)
+
+    def _speed(self, v):
+        """切換移動速度（同一個速度不重送）。"""
+        if v and v != getattr(self, "_spd", None):
+            self._say(f"speed {v}")
+            if not self.dry_run:
+                self.arm.speed(int(v))
+            self._spd = v
 
     def move_to(self, x, y, z, motion=0, c=None):
         """motion 0 = 快速、1 = 直線。座標四捨五入到 0.1 mm（避免 E110 Line overflow）。
@@ -103,7 +112,25 @@ class WlkataArm:
             self.arm.write_coordinate(motion, 0, x=x, y=y, z=z, a=o["a"], b=o["b"], c=o["c"])
         self.pos = None                                # 動作完成前被打斷就不知道停在哪
         self.wait_idle()
+        self._check_arrived(x, y, z)
         self.pos = (x, y, z, o["c"])
+
+    def _check_arrived(self, x, y, z, tol=3.0):
+        """控制器有時不執行到不了的點、也不回錯誤（2026-12-20 實機：離底座 118 mm 降到 z 68，0.7 秒就回 Idle、
+        手臂停在上方，夾爪在空中合上）。動作完成後讀一次座標，沒到就丟 Unsafe（當成到不了，換下一個）。"""
+        if self.dry_run:
+            return
+        try:
+            self.arm.get_status()
+            s = self.arm.state_all
+            at = (float(s["coordinate_X"]), float(s["coordinate_Y"]), float(s["coordinate_Z"]))
+        except Exception as e:                         # 狀態讀不到就不檢查（不因為檢查本身中斷動作）
+            print("  （讀不到手臂座標，略過到位檢查）", repr(e))
+            return
+        d = math.dist(at, (x, y, z))
+        if d > tol:
+            raise Unsafe(f"手臂沒有到 ({x}, {y}, {z})：停在 ({at[0]:.1f}, {at[1]:.1f}, {at[2]:.1f})，"
+                         f"差 {d:.0f} mm，控制器沒執行（多半是到不了）")
 
     # ---------------------------------------------------------------- 末端工具（吸盤或舵機夾爪）
     @property
@@ -214,6 +241,13 @@ class WlkataArm:
         先直線縮回縮回點 retract（底座前方），再直線伸到目標上方；直線不會伸得比起點、終點更遠。
         夾爪的轉角 c 在伸出去那段一起轉好。沒設 retract 就照舊直接關節移動。"""
         tz, hub = self.cfg["transit_z"], self.cfg.get("retract")
+        self._speed(self.cfg.get("speed_transit", self.cfg["speed"]))   # 搬運高度的中間移動用快速度
+        try:
+            self._travel(x, y, c, tz, hub)
+        finally:
+            self._speed(self.cfg["speed"])                  # 之後的下降、夾取、放下用原本的速度
+
+    def _travel(self, x, y, c, tz, hub):
         if not hub:
             self.move_to(x, y, tz, motion=0, c=c)
             return
@@ -225,7 +259,9 @@ class WlkataArm:
             keep = None if pc == self.cfg["orientation"]["c"] else pc
             if pz < tz - 1e-6:                             # 還在低處：先直線往上
                 self.move_to(px, py, tz, motion=1, c=keep)
-            if math.dist((px, py), (hx, hy)) > 1.0 and math.dist((x, y), (hx, hy)) > 1.0 and math.dist((px, py), (x, y)) > 1.0:
+            # 短距離（重夾放歪的積木、同一格附近）直接平移，不必繞回縮回點：手臂沒有大幅轉動，不會掃到相機
+            near = math.dist((px, py), (x, y)) <= self.cfg.get("local_move_mm", 30.0)
+            if not near and math.dist((px, py), (hx, hy)) > 1.0 and math.dist((x, y), (hx, hy)) > 1.0:
                 self.move_to(hx, hy, tz, motion=1, c=keep)
         self.move_to(x, y, tz, motion=1, c=c)
 
@@ -252,8 +288,45 @@ class WlkataArm:
     def pick_z(self, z_top):
         return self.grasp_z(z_top)
 
-    def pick_and_place(self, xyz, drop, yaw=None):
-        """xyz：物體頂面中心（mm）；drop：放置點（mm）；yaw：積木在手臂座標轉了幾度（夾爪對齊用）。同 Hand-eye pick_and_place。"""
+    def look(self, watch=(), cam=None, z_plane=None):
+        """分揀中拍照：停到不會在畫面上擋住 watch（還沒撿的積木、剛放的格子）的地方就好，不必每次回停靠點
+        （2026-12-20 使用者要求）。依序試：原地抬高到 look_stay_z（放完積木就在格子上方，幾乎不用移動）、
+        look 姿勢、停靠點 park；用 occlusion.blocks 沿相機視線檢查會不會擋到。到不了就試下一個。
+        cam：相機中心（手臂座標，手眼標定的 t）；沒給就照舊回 park。"""
+        from eco_robot.arm import occlusion
+        if cam is None:
+            return self.park()
+        zp = self.cfg["z_table"] + 20.0 if z_plane is None else z_plane
+        cands = []
+        park = tuple(float(v) for v in self.cfg["park"][:3])
+        if self.pos is not None and math.dist(self.pos[:3], park) < 1.0:
+            return                                         # 已經在停靠點（刻意放低，手肘不入鏡）：不動
+        if self.pos is not None:
+            px, py, _, pc = self.pos
+            cands += [("stay", (px, py, float(z)), pc) for z in self.cfg.get("look_stay_z", [180.0, 220.0])]
+        if self.cfg.get("look"):
+            cands.append(("look", tuple(float(v) for v in self.cfg["look"][:3]), None))
+        for kind, p, c in cands:
+            hit = occlusion.blocks(p, watch, cam, zp, self.cfg.get("arm_radius_mm", 30.0))
+            if hit:
+                continue
+            try:
+                if kind == "stay":
+                    keep = None if c == self.cfg["orientation"]["c"] else c
+                    self.move_to(*p, motion=1, c=keep)     # 原地直線往上：不轉、不掃
+                else:
+                    self.travel(p[0], p[1])
+                    if abs(p[2] - self.cfg["transit_z"]) > 1e-6:
+                        self.move_to(*p, motion=1)
+                return
+            except Unsafe as e:
+                print(f"  ⚠ 拍照姿勢 {p} 到不了，換下一個：", e)
+                self.pos = None
+        self.park()
+
+    def pick_and_place(self, xyz, drop, yaw=None, then=None, drop_yaw=None):
+        """xyz：物體頂面中心（mm）；drop：放置點（mm）；yaw：積木在手臂座標轉了幾度（夾爪對齊用）。同 Hand-eye pick_and_place。
+        then：放完後去哪（預設回停靠點 park；分揀時用 look）。drop_yaw：放下時對齊的角度（預設設定檔 drop_yaw；放置補償會改）。"""
         c, tz = self.cfg, self.cfg["transit_z"]
         x, y = xyz[0] + c["x_offset"], xyz[1] + c["y_offset"]
         z = self.grasp_z(xyz[2])
@@ -261,7 +334,8 @@ class WlkataArm:
         x, y = self.tool_xy(x, y, rot)
         dx, dy, dz = drop
         # 放下時積木的邊對齊格線：夾著的積木和指尖平行，夾爪轉到「對齊 drop_yaw 角度的積木」的 c 即可
-        dc = self.grasp_c(c["drop_yaw"]) if self.gripper and c.get("drop_yaw") is not None else None
+        gy = c.get("drop_yaw") if drop_yaw is None else drop_yaw
+        dc = self.grasp_c(gy) if self.gripper and gy is not None else None
         dx, dy = self.tool_xy(dx, dy, dc)
         if self.gripper:                                   # 放置點的 z 是吸盤用的；夾爪放在積木剛好貼桌的高度
             dz = c["z_table"] + c["gripper"]["grip_h"] + c["gripper"].get("drop_lift", 2.0)
@@ -274,4 +348,4 @@ class WlkataArm:
         self.move_to(dx, dy, dz, motion=1, c=dc)
         self.release()
         self.move_to(dx, dy, tz, motion=1, c=dc)
-        self.park()
+        (then or self.park)()

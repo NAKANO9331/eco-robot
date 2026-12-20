@@ -251,10 +251,12 @@ def test_check_drop_asks_to_refine_crooked_block():
     ok = {"raw": "Red", "robot_mm": [152.0, -128.0, 85.0], "yaw_deg": 4.0}
     assert d.check_drop(o, [ok])[0] is None
     far = dict(ok, robot_mm=[160.0, -130.0, 85.0])
-    turned = dict(ok, yaw_deg=80.0 - 65.0)
+    turned = dict(ok, yaw_deg=80.0 - 50.0)                 # 差 30°，超過 yaw_deg 25
     assert d.check_drop(o, [far])[0] is far and d.check_drop(o, [turned])[0] is turned
-    other = dict(far, raw="Blue")
-    b, msg = d.check_drop(o, [other])
+    other = dict(far, raw="Blue")                           # 名字不同，但在格子中心 12 mm 內：當成同一塊（換了光線認成別的）
+    assert d.check_drop(o, [other])[0] is other
+    away = dict(other, robot_mm=[170.0, -130.0, 85.0])      # 名字不同、又離格子 20 mm：不是它
+    b, msg = d.check_drop(o, [away])
     assert b is None and "沒看到" in msg
 
 
@@ -326,3 +328,135 @@ def test_sort_stops_when_camera_moved(monkeypatch):
     s.sort_once({"classes": ["plastic"], "quantity": "all"})
     assert not calls and events[-1]["reason"] == "camera_moved" and "30 像素" in events[-1]["note"]
     assert describe_done(events[-1]) == CAMERA_MOVED
+
+
+def test_verify_photo_is_quick_and_falls_back_to_park(monkeypatch):
+    """放下後確認：只拍一張（quick）；設了確認姿勢但看不到放下的積木（被手臂擋住），回停靠點重拍。"""
+    from types import SimpleNamespace
+
+    from eco_robot.arm import server
+    monkeypatch.setattr(server, "emit", lambda **kw: None)
+    seen = []
+
+    class Scene:
+        outside = []
+
+        def observe(self, driver, quick=False, at=None):
+            seen.append((quick, at))
+            self.outside = [] if at is not None else [{"raw": "Red", "robot_mm": [150.0, -130.0, 85.0], "yaw_deg": 0.0}]
+            return []
+
+    ctl = server.Control()
+    cfg = dict(handeye.load_config(), effector="gripper", drop_yaw=0.0)
+    cfg["gripper"] = dict(cfg["gripper"], verify=dict(cfg["gripper"]["verify"], pose=[150.0, 0.0, 140.0]))
+    d = server.WlkataDriver(ctl, SimpleNamespace(port=None, dry=True, dry_sleep=0), cfg)
+    d.arm.dry_run = False                                   # 只測判斷，不動手臂
+    d.last_drop = (150.0, -130.0, 65.0)
+    s = server.Server.__new__(server.Server)
+    s.a, s.ctl, s.driver, s.scene, s.allowed = SimpleNamespace(min_conf=0.5), ctl, d, Scene(), d.allowed
+    assert s.verify_drop({"raw": "Red", "cls": "plastic", "zh": "塑膠類"}, (200.0, 0.0, 85.0)) is None
+    assert seen == [(True, [150.0, 0.0, 140.0]), (True, None)]
+
+
+def test_camera_scene_quick_takes_one_shot():
+    import numpy as np
+
+    from eco_robot.arm import server
+    reads = []
+
+    class Src:
+        def read_avg(self, n):
+            reads.append(n)
+            return np.zeros((4, 4, 3), np.uint8), np.zeros((4, 4))
+
+    class Drv:
+        def park(self):
+            pass
+
+        def sleep(self, s):
+            reads.append(("sleep", s))
+
+    sc = server.CameraScene("handeye", Src(), lambda c, d: ([], np.zeros((4, 4, 3), np.uint8)), 1.0, 5, dry=True)
+    sc.settle_quick = 0.3
+    sc.observe(Drv(), quick=True)
+    assert reads == [("sleep", 0.3), 5]
+
+
+def test_drop_aim_uses_own_cell_correction():
+    """放置補償：量過的格子反方向補（位置、角度）；沒量過的格子不補。"""
+    from types import SimpleNamespace
+
+    from eco_robot.arm import server
+    cfg = dict(handeye.load_config(), effector="gripper", drop_yaw=0.6,
+               drop_correction={"cells": [[96.3, 128.2, 7.5, 0.5, 2]], "yaw": 10.0})
+    d = server.WlkataDriver(server.Control(), SimpleNamespace(port=None, dry=True, dry_sleep=0), cfg)
+    aimed, yaw, corr = d.aim((96.3, 128.2, 60.0))
+    assert aimed == pytest.approx((88.8, 127.7, 60.0)) and yaw == pytest.approx(-9.4) and corr == (7.5, 0.5, 10.0)
+    aimed, _, corr = d.aim((146.5, 129.4, 60.0))
+    assert aimed == (146.5, 129.4, 60.0) and corr[:2] == (0.0, 0.0)
+
+
+def test_drop_correction_adds_back_used_correction():
+    """補償後還剩的誤差 + 已經補的量 = 那格真正的偏差。"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("drop_correction", R / "scripts" / "calibration" / "handeye" / "drop_correction.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    recs = [dict(drop=[96.3, 128.2, 60], err_xy=[7.0, 0.4], err_yaw=10.0),
+            dict(drop=[96.3, 128.2, 60], corr=[7.0, 0.4, 10.0], err_xy=[0.6, 0.0], err_yaw=1.0)]
+    cells, yaw = m.solve(recs, {"paper_container": [[96.3, 128.2]]})
+    assert cells[0][:2] == [96.3, 128.2] and cells[0][2] == pytest.approx(7.3) and cells[0][4] == 2
+    assert yaw == pytest.approx(10.5)
+
+
+def test_sort_once_picks_block_recognised_on_second_look_and_reports_unsure(monkeypatch):
+    """第一次看不清楚（信心 < 0.5）的積木：撿完其他的再看一次，認得出來就再撿；
+    到最後都看不清楚的要回報（2026-12-20 實機：鋁箔包沒撿就報撿完了）。"""
+    from types import SimpleNamespace
+
+    from eco_robot.arm import server
+    from eco_robot.voice.arm_link import describe_done
+    events = []
+    monkeypatch.setattr(server, "emit", lambda **kw: events.append(kw))
+    blue = {"cls": "metal", "zh": "金屬類", "raw": "Blue", "conf": 0.9, "robot_mm": [200.0, 20.0, 85.0], "yaw_deg": 0.0, "suction": {}}
+    carton = {"cls": "paper_container", "zh": "紙容器", "raw": "鋁箔包", "conf": 0.49, "robot_mm": [180.0, 10.0, 85.0], "yaw_deg": 0.0, "suction": {}}
+    seen_ok = dict(carton, conf=0.8)
+    other = dict(carton, raw="?", conf=0.45, robot_mm=[230.0, -60.0, 85.0])
+
+    def run(looks_list):
+        events.clear()
+        looks = iter(looks_list)
+
+        class Scene:
+            outside = []
+
+            def refresh(self):
+                pass
+
+            def observe(self, driver):
+                return next(looks)
+
+            def picked(self, o):
+                pass
+
+        calls = []
+        cfg = dict(handeye.load_config(), effector="gripper")
+        ctl = server.Control()
+        d = server.WlkataDriver(ctl, SimpleNamespace(port=None, dry=True, dry_sleep=0), cfg)
+        d.arm.dry_run = False
+        d.pick_place = lambda o, t: (calls.append(list(t)), d.placed.append(t[:2]))
+        d.check_drop = lambda o, seen: (None, "")
+        d.park = lambda: None
+        s = server.Server.__new__(server.Server)
+        s.a, s.ctl, s.driver, s.scene, s.allowed = SimpleNamespace(min_conf=0.5), ctl, d, Scene(), d.allowed
+        s.sort_once({"classes": ["metal", "paper_container"], "quantity": "all"})
+        return calls
+
+    # 第一輪只撿藍的；再看一次鋁箔包認得出來 → 第二輪撿它
+    calls = run([[blue, carton], [carton], [seen_ok], [], []])   # 起始、放藍後確認、第一輪後再看、放鋁箔包後確認、第二輪後
+    assert calls == [[200.0, 20.0, 85.0], [180.0, 10.0, 85.0]]
+    assert events[-1]["picked"] == {"metal": 1, "paper_container": 1} and events[-1]["unsure"] == 0
+    # 一直看不清楚：不撿，最後回報 1 塊看不清楚，語音要說
+    calls = run([[blue, other], [other], [other]])
+    assert calls == [[200.0, 20.0, 85.0]] and events[-1]["unsure"] == 1
+    assert "看不清楚" in describe_done(events[-1])

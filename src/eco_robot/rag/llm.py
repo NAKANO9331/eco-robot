@@ -15,12 +15,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from eco_robot.paths import ROOT, THIRD_PARTY
+from eco_robot.paths import OUT, THIRD_PARTY
 
 REPO, REV, FILE = "google/gemma-4-E4B-it-qat-q4_0-gguf", "4b4a2c1d584be7264f87aac328a1bc739ce81b6c", "gemma-4-E4B_q4_0-it.gguf"
 SERVER = Path(os.environ.get("ECO_LLAMA_SERVER", THIRD_PARTY / "llama.cpp/llama-server.exe"))
 PORT = int(os.environ.get("ECO_LLM_PORT", "8089"))
-LOG = ROOT / "out/llama-server.log"
+LOG = OUT / "llama-server.log"
 
 
 class LLM:

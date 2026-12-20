@@ -15,6 +15,8 @@
     result = SelfCal(arm, camera, cfg).run()     # arm：WlkataArm；camera：handeye.D405
 指令列：scripts/calibration/handeye/self_calib.py
 """
+import math
+
 import cv2
 import numpy as np
 
@@ -173,6 +175,17 @@ def solve(plane_cam, cam_pts, arm_xy, z_table, max_resid=None, signs=None, segs=
     return dict(R=R, t=t, resid=resid, used=use, hold=hold, slide_dir=u if slide else None, slides=sl)
 
 
+def robust_result(plane, cam_pts, arm_xy, angles, z_table, segs, cfg):
+    """新的穩健加權估計（vision/calib.estimate，docs/標定演算法設計.md 第 4 層），整理成和 solve 一樣的欄位。
+    2026-12-18 離線比較（eval/frozen/frozen_calib_v1.txt）：合成 200 次最差 10% 的撿取誤差 2.45 → 2.31 mm、
+    實測 15 點留一法中位數 3.20 → 2.84 mm，預測誤差／實際 0.92。"""
+    from eco_robot.vision.calib import estimate
+    f = estimate.fit(plane, cam_pts, arm_xy, angles, z_table, segs=segs, cfg=cfg)
+    weak = (cfg or {}).get("calib_fit", {}).get("weak_weight", estimate.DEFAULTS["weak_weight"])
+    return dict(R=f.R, t=f.t, resid=f.resid, used=f.weights >= weak, hold=f.h, slide_dir=f.u, slides=f.slides,
+                weights=f.weights, fit=f)
+
+
 # ============================================================ 找積木
 class BlockFinder:
     """相機座標裡找積木：頂面中心（放在桌上時）或頂面高度（吸在吸盤上時）。
@@ -267,7 +280,8 @@ class SelfCal:
     ask(訊息)：等使用者處理（預設 input）；log：輸出訊息。"""
 
     def __init__(self, arm, cam, cfg, color=None, points=None, ask=input, log=print, guess=None,
-                 hover_gap=15.0, release_gap=0.0, avg=5, approach_gap=10.0, z_tol=3.0, save_dir=None, tries=3, turn=90.0):
+                 hover_gap=15.0, release_gap=0.0, avg=5, approach_gap=10.0, z_tol=3.0, save_dir=None, tries=3, turn=90.0,
+                 active=False):
         self.arm, self.cam, self.cfg = arm, cam, cfg
         self.find = BlockFinder(cfg, color)
         self.points = list(points or [tuple(p) for p in cfg.get("selfcal_points", DEFAULT_POINTS)])
@@ -278,6 +292,10 @@ class SelfCal:
         self.z_tol = z_tol                     # 相機量到的桌面高度和設定檔差超過這麼多就不採用（吸得起來＝設定檔差不到 1～2 mm）
         self.save_dir = save_dir               # 每張拍到的畫面存這裡（追查用）
         self.tries = tries                     # 沒吸起來時請使用者重新對準、同一高度再試幾次
+        self.active = active                   # 主動選點（vision/calib/design，夾爪）：不用固定的 selfcal_points
+        self.planner = None
+        self.rough = None                      # 粗估的標定（主動選點用上一次的標定）
+        self.fit_now = None                    # 主動選點：目前量到的點估出來的標定
         self.turn = turn                       # 每一點交替把工具轉 +turn / -turn 度（相差 180°）再放，解出積木吸偏的量；0 = 不轉
         self.c0 = float(cfg.get("orientation", {}).get("c", 0.0))
         # 夾爪：每一點依序轉 selfcal_angles 的角度放下（例如 90、0、-90、0），手指方向有兩種，解得出兩個方向
@@ -297,11 +315,31 @@ class SelfCal:
             np.save(self.save_dir / f"{tag}_depth.npy", depth)
         return bgr, depth, self.cam.intr
 
-    def pick_nearest(self, found, xy):
-        if len(found) <= 1 or self.guess is None:
-            return found[0] if found else None
-        R, t = self.guess
-        return min(found, key=lambda f: np.hypot(*((R @ f[0] + t)[:2] - xy)))
+    def expected(self, x, y):
+        """放下後積木大概在哪：夾爪的話是指令加上轉過的指尖偏移（gripper.tcp_offset）。"""
+        if not self.gripper:
+            return np.array([x, y], float)
+        g = self.cfg.get("gripper", {})
+        a = math.radians(g.get("c_sign", 1.0) * ((self.c if self.c is not None else self.c0) - self.c0))
+        h = np.asarray(g.get("tcp_offset", [0.0, 0.0]), float)
+        return np.array([x, y]) + np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]) @ h
+
+    def pick_nearest(self, found, xy, max_mm=None):
+        """相機找到的積木裡，離這一點最近的那塊。有粗估的標定（guess，或主動選點用的上一次標定）時，
+        離這一點超過 max_mm 的不算：2026-12-19 實機夾爪沒把積木夾回來、空手去下一點，
+        卻把留在上一點的積木當成這一點量到的，標定整個錯掉。"""
+        if self.fit_now is not None:                       # 已經量了幾點：用目前的估計預測，比上一次的標定準（相機動過時差 2～5 cm）
+            R, t, lim = self.fit_now.R, self.fit_now.t, 30.0
+        else:
+            guess = self.guess if self.guess is not None else self.rough
+            if guess is None:
+                return found[0] if found else None
+            (R, t), lim = guess, 80.0
+        max_mm = lim if max_mm is None else max_mm
+        d = [np.hypot(*((R @ f[0] + t)[:2] - xy)) for f in found]
+        if not d or min(d) > max_mm:
+            return None
+        return found[int(np.argmin(d))]
 
     def move(self, x, y, z, motion=1):
         """所有動作都經過這裡：不准低於吸取高度（吸盤剛碰到積木頂面），絕不往桌面下壓。"""
@@ -448,11 +486,43 @@ class SelfCal:
         return h
 
     def picked_up(self, i, cam_pt, plane):
-        """吸回之後：手臂停靠時拍一張，原位置（相機座標 15 mm 內）不再有積木才算吸起來。"""
+        """吸回之後：手臂停靠時拍一張，原位置附近（相機座標 40 mm 內）不再有積木才算吸起來。
+        原本只看 15 mm：2026-12-19 實機夾爪沒夾到、把積木推開約 2 cm，卻被當成夾起來了。"""
         self.arm.park()
         self.arm.hold(0.5)
         left = self.find.on_table(*self.shot(i if isinstance(i, str) else f"p{i}_picked"), plane)
-        return not any(np.linalg.norm(np.asarray(g[0]) - np.asarray(cam_pt)) < 15.0 for g in left)
+        return not any(np.linalg.norm(np.asarray(g[0]) - np.asarray(cam_pt)) < 40.0 for g in left)
+
+    def _plan(self, intr, plane):
+        """主動選點：起始幾點用上一次的標定粗估（看得到、雜訊大小），之後每量一點再選下一點。"""
+        from eco_robot.vision import handeye
+        from eco_robot.vision.calib import design
+        R, t = self.guess if self.guess is not None else handeye.load_calib(self.cfg["calib"])
+        self.rough = (R, t)                                   # 粗估：用來確認相機找到的是這一點的積木（pick_nearest）
+        self.planner = design.Planner(self.cfg, (R, t, plane), intr, design.targets(self.cfg), design.GRASP)
+        first = self.planner.initial()
+        self.points = [tuple(xy) for xy, _ in first]
+        self.angles = [float(c) for _, c in first]
+        self.log("主動選點：先量 %d 點 %s，之後每量一點再選下一點，預測撿取誤差夠小就停（最多 %d 點）"
+                 % (len(first), ", ".join("(%.0f, %.0f)" % p for p in self.points), self.planner.c["max_points"]))
+
+    def _plan_next(self, plane, cam_pts, arm_xy, angles, segs):
+        from eco_robot.vision.calib import estimate
+        if len(cam_pts) < 3:
+            self.log("  量到的點太少，沒辦法選下一點")
+            return
+        fit = estimate.fit(plane, cam_pts, arm_xy, angles, self.cfg["z_table"], segs=segs, cfg=self.cfg)
+        if len(cam_pts) >= 4:
+            self.fit_now = fit
+        nxt = self.planner.next(fit)
+        now = self.planner.history[-1]
+        if nxt is None:
+            self.log(f"  預測撿取誤差 95% 在 {now:.1f} mm 內，停止（共 {len(self.points)} 點）")
+            return
+        (x, y), c = nxt
+        self.points.append((x, y))
+        self.angles.append(float(c))
+        self.log(f"  預測撿取誤差 95% 在 {now:.1f} mm 內；下一點 ({x:.0f}, {y:.0f})、夾爪 {c:+.0f}°")
 
     def run(self):
         arm, tz = self.arm, self.cfg["transit_z"]
@@ -473,6 +543,9 @@ class SelfCal:
         if self.find.on_table(bgr, depth, intr, plane):
             what = f"{self.find.color}色" if self.find.color else ""
             self.ask(f"桌上還有{what}積木：請全部拿走，留一塊在手上，按 Enter")
+
+        if self.active and self.gripper and self.angles:
+            self._plan(intr, plane)
 
         # 1. 使用者把積木放在第 1 點吸盤正下方，手臂下來吸起 → 懸空量高度（只檢查，不拿來決定下降高度）
         x0, y0 = self.points[0]
@@ -500,9 +573,13 @@ class SelfCal:
             self.move(x, y, tz)
             arm.park()
             arm.hold(0.5)
-            f = self.pick_nearest(self.find.on_table(*self.shot(f"p{i}"), plane), np.array([x, y]))
+            f = self.pick_nearest(self.find.on_table(*self.shot(f"p{i}"), plane), self.expected(x, y))
             if f is None:
                 self.log(f"  第 {i} 點 ({x:.0f}, {y:.0f})：相機找不到積木，跳過")
+                if self.planner is not None:
+                    self.planner.mark_failed((x, y))         # 反光、被擋的地方：附近不再選
+                    if i == len(self.points):                # 最後一點沒量到也要選下一點（2026-12-19 實機曾因此停在 3 點）
+                        self._plan_next(plane, cam_pts, arm_xy, angles, segs)
                 if i < len(self.points):
                     self.grab(x, y, plane)                  # 請使用者把積木放回這一點的吸盤下，重新吸起
                     seg += 1                                # 重新吸：積木吸偏的量不一樣了
@@ -513,6 +590,8 @@ class SelfCal:
             angles.append(self.angle(i))                    # 相對 c0（和 gripper.tcp_offset 同一個座標）
             segs.append(seg)
             self.log(f"  第 {i} 點 ({x:.0f}, {y:.0f})：積木頂面離桌面 {f[1]:.1f} mm")
+            if self.planner is not None and i == len(self.points):
+                self._plan_next(plane, cam_pts, arm_xy, angles, segs)
             if i == len(self.points):
                 break
             self.move(x, y, tz, motion=0)                   # 拿回來：同一個指令位置，工具就在積木正上方
@@ -529,11 +608,16 @@ class SelfCal:
         arm.park()
         if len(cam_pts) < 4:
             raise RuntimeError(f"只量到 {len(cam_pts)} 點，至少要 4 點")
-        res = solve(plane, cam_pts, arm_xy, zt, max_resid=6.0,
-                    signs=signs if self.turn else None, segs=segs if self.turn else None,
-                    slide=self.gripper and self.turn, cs=angles if self.angles else None,
-                    c_sign=float(self.cfg.get("gripper", {}).get("c_sign", 1.0)))
-        res.update(z_table=zt, plane=plane, cam_pts=np.array(cam_pts), arm_xy=np.array(arm_xy))
+        if self.gripper and self.angles and self.cfg.get("calib_fit", {}).get("method", "robust") == "robust":
+            res = robust_result(plane, cam_pts, arm_xy, angles, zt, segs, self.cfg)
+            for n in res["fit"].notes:
+                self.log("  " + n)
+        else:
+            res = solve(plane, cam_pts, arm_xy, zt, max_resid=6.0,
+                        signs=signs if self.turn else None, segs=segs if self.turn else None,
+                        slide=self.gripper and self.turn, cs=angles if self.angles else None,
+                        c_sign=float(self.cfg.get("gripper", {}).get("c_sign", 1.0)))
+        res.update(z_table=zt, plane=plane, cam_pts=np.array(cam_pts), arm_xy=np.array(arm_xy), angles=np.array(angles or [0.0] * len(cam_pts)))
         r = res["resid"][res["used"]]
         self.log(f"標定完成：用了 {res['used'].sum()}/{len(cam_pts)} 點，殘差中位數 {np.median(r):.1f} mm、最大 {r.max():.1f} mm")
         for k, hk in res["hold"].items():

@@ -15,7 +15,7 @@ import re
 import sys
 import warnings
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import OUT
 
 # 模型早已在本機：關掉進度條和雜訊（那些「Fetching / Download complete 0.00B」只是讀快取，沒有在下載）
 for k, v in (("HF_HUB_OFFLINE", "1"), ("HF_HUB_DISABLE_PROGRESS_BARS", "1"), ("TRANSFORMERS_VERBOSITY", "error"), ("TOKENIZERS_PARALLELISM", "false")):
@@ -116,7 +116,7 @@ def split_items(text):
 
 
 class Assistant:
-    def __init__(self, rag, say, county=None, level="國高中", log=ROOT / "out/commands.log", arm=None):
+    def __init__(self, rag, say, county=None, level="國高中", log=OUT / "commands.log", arm=None):
         self.rag, self.say, self.county, self.level, self.log, self.arm = rag, say, county, level, log, arm
         self.pending = self.ask_q = self.guess = self.topic = None
 

@@ -77,6 +77,48 @@ def shift_px(ref_bgr, cur_bgr):
     return float(np.linalg.norm(moved, axis=1).max() / SCALE)
 
 
+GRID = [(fx, fy) for fy in (0.35, 0.55, 0.75) for fx in (0.3, 0.5, 0.7)]
+
+
+def offset(ref_bgr, cur_bgr):
+    """參考照片 → 現在畫面的偏移拆成 平移、轉動、縮放（調相機用）。對不起來回傳 None。
+    dx, dy：畫面內容平均被移了幾像素（右、下為正）；rot：畫面內容順時針轉了幾度；scale：放大倍率；
+    max：中間 3×3 個點最大偏移（和 check 用的同一個數）；ref_pts／cur_pts：那 9 個點在兩張圖上的位置（原尺寸）。"""
+    H = homography(ref_bgr, cur_bgr)
+    if H is None:
+        return None
+    h, w = ref_bgr.shape[:2]
+    a = np.float32([[(w * fx, h * fy) for fx, fy in GRID]])
+    b = cv2.perspectiveTransform(a, H)[0]
+    a = a[0]
+    d = b - a
+    ca, cb = a.mean(0), b.mean(0)
+    va, vb = a - ca, b - cb
+    rot = float(np.degrees(np.arctan2((va[:, 0] * vb[:, 1] - va[:, 1] * vb[:, 0]).sum(), (va * vb).sum())))
+    scale = float(np.linalg.norm(vb, axis=1).sum() / np.linalg.norm(va, axis=1).sum())
+    return dict(dx=float(d[:, 0].mean()), dy=float(d[:, 1].mean()), rot=rot, scale=scale,
+                max=float(np.linalg.norm(d, axis=1).max()), ref_pts=a, cur_pts=b, H=H)
+
+
+def advice(o, lim=6.0):
+    """offset() 的結果 → 要怎麼動相機（一行一個動作，最明顯的排前面）。
+    相機往右轉，畫面內容往左移；往下壓，內容往上移；順時針轉，內容逆時針轉；往前靠近，內容變大。"""
+    tips = []
+    if abs(o["dx"]) >= 1.0:
+        tips.append((abs(o["dx"]), f"相機鏡頭往{'右' if o['dx'] > 0 else '左'}轉一點（畫面要往{'左' if o['dx'] > 0 else '右'}移 {abs(o['dx']):.0f} px）"))
+    if abs(o["dy"]) >= 1.0:
+        tips.append((abs(o["dy"]), f"相機鏡頭往{'下' if o['dy'] > 0 else '上'}壓一點（畫面要往{'上' if o['dy'] > 0 else '下'}移 {abs(o['dy']):.0f} px）"))
+    r_px = abs(o["rot"]) * np.pi / 180 * 300                       # 轉動造成畫面邊上大約幾像素
+    if r_px >= 1.0:
+        tips.append((r_px, f"相機{'順' if o['rot'] > 0 else '逆'}時針轉一點（畫面要{'逆' if o['rot'] > 0 else '順'}時針轉 {abs(o['rot']):.1f}°）"))
+    s_px = abs(o["scale"] - 1) * 300
+    if s_px >= 1.0:
+        tips.append((s_px, f"相機往{'後退' if o['scale'] > 1 else '前靠'}一點（畫面{'大' if o['scale'] > 1 else '小'}了 {abs(o['scale'] - 1) * 100:.1f}%）"))
+    tips = [t for _, t in sorted(tips, reverse=True)]
+    state = "對準了" if o["max"] <= lim / 3 else ("可以用（在上限內）" if o["max"] <= lim else "偏太多，要調")
+    return state, tips
+
+
 def check(cfg, bgr):
     """回傳 (沒問題, 偏移像素或 None, 說明)。沒有參考照片、或 camera_check.enabled 是 false 時不擋。"""
     c = cfg.get("camera_check", {})

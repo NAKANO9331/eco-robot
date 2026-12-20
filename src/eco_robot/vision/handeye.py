@@ -26,7 +26,7 @@ import time
 import cv2
 import numpy as np
 
-from eco_robot.paths import ROOT
+from eco_robot.paths import OUT, ROOT
 from eco_robot.vision import table
 
 CFG_JSON = os.path.join(ROOT, "config", "handeye.json")
@@ -391,14 +391,24 @@ def top_yaw(top_mm, min_pts=15):
 def stable_objects(objs_a, objs_b, tol_mm=3.0):
     """連拍兩張各自定位：位置（手臂座標）兩張差不到 tol_mm 的才算數。
     拍照時有人的手、還在晃的東西會被剔除（2026-12-15 實機：放積木的手還在畫面裡，積木位置偏了 9 mm）。
-    回傳 (穩定的物體, 是否全部穩定)；沒有位置的物體照第一張保留。"""
+    兩張都有把握（≥ 0.5）卻類別不同的，信心壓到 0.49（不撿）；第一張沒把握、第二張有把握的，用第二張。回傳 (穩定的物體, 是否全部穩定)；沒有位置的物體照第一張保留。"""
     out, all_ok = [], len(objs_a) == len(objs_b)
     for o in objs_a:
         p = o.get("robot_mm")
         if not p:
             out.append(o)
             continue
-        if any(q.get("robot_mm") and math.dist(p[:2], q["robot_mm"][:2]) < tol_mm for q in objs_b):
+        same = [q for q in objs_b if q.get("robot_mm") and math.dist(p[:2], q["robot_mm"][:2]) < tol_mm]
+        if same:
+            if o.get("conf", 0) < 0.5:
+                sure = [q for q in same if q.get("conf", 0) >= 0.5]
+                if sure:
+                    o = dict(sure[0], robot_mm=o["robot_mm"])
+            if o.get("conf", 0) >= 0.5 and any(q.get("cls") != o.get("cls") and q.get("conf", 0) >= 0.5 for q in same):
+                # 只有兩張都有把握、卻認成不同類別才算矛盾；另一張自己也看不清楚（< 0.5）就照有把握的這張
+                # （2026-12-20 實機：寶特瓶 0.77 塑膠，另一張 0.49 認成金屬，被判成看不清楚沒撿）
+                # 兩張照片認成不同類別：不確定，不撿（2026-12-20 實機：玻璃瓶這張認玻璃、下一張認紙，放錯桶）
+                o = dict(o, conf=0.49, note=(o.get("note", "") + " 兩張照片認成不同類別").strip())
             out.append(o)
         else:
             all_ok = False
@@ -436,7 +446,7 @@ def draw(color, objs, rejected=()):
     return vis
 
 
-SYN_BLOCKS = [("Red", 145.0, -215.0), ("Green", 125.0, -65.0), ("Blue", 255.0, 15.0), ("Red", 115.0, 80.0)]  # 撿取區內（離邊界 20 mm 以上）
+SYN_BLOCKS = [("Red", 145.0, -215.0), ("Green", 150.0, -65.0), ("Blue", 255.0, 15.0), ("Red", 130.0, 80.0)]  # 撿取區內（離邊界 20 mm 以上）
 BGR = {"Red": (30, 30, 220), "Green": (40, 190, 40), "Blue": (200, 60, 20)}
 
 
@@ -489,7 +499,7 @@ def main(a):
             if k == ord("s"):
                 color, depth = src.read_avg(5)
                 name = time.strftime("%Y%m%d_%H%M%S")
-                save_frame(os.path.join(ROOT, "out", "captures_handeye"), name, color, depth, src.intr)
+                save_frame(os.path.join(OUT, "captures_handeye"), name, color, depth, src.intr)
                 print("存檔", name)
     finally:
         src.stop()
