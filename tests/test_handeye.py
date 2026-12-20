@@ -19,16 +19,16 @@ def frame():
 
 
 def test_calibration_matches_selfcal_points():
-    """2026-12-17 傍晚：相機被碰動後重新標定，夾爪輪流轉 90、0、-90、0 放 15 點（out/selfcal_20261217_174841）。
+    """2026-12-20：固定 15 點重新標定，夾爪輪流轉 90、0、-90、0 放 15 點（out/selfcal_20261220_175042.npz）。
     積木頂面中心（D405 相機座標，彩色遮罩投到頂面、扣掉側面偏差）→ 手臂放下積木的位置。
     積木 = 指令 + R(c)(h + 滑動 × u)，h、u 在夾爪座標；手指有兩個方向，兩個方向都要準：
     不算滑動時的整體誤差（撿取時真正會偏的量）中位數要在 4 mm 內。相機或手臂移動後重新標定，這裡的點要跟著換。"""
     R, t = CALIB
-    cam = np.array([[-176.49, 25.97, 436.01], [-41.31, 28.84, 426.13], [-68.09, 104.44, 396.26], [-50.17, 76.99, 406.58], [11.83, 52.01, 413.04], [-14.37, 120.5, 386.09], [30.23, 50.42, 412.52], [41.38, 141.14, 373.89], [78.79, 61.85, 404.63], [102.56, 132.25, 373.68], [97.31, 72.96, 398.79], [92.82, 29.61, 417.2], [238.49, 77.4, 387.87], [219.17, 19.26, 413.42], [278.47, -25.59, 428.35]])
-    robot = np.array([[140, -215], [140, -65], [245, -90], [195, -65], [150, -25], [235, -25], [180, 5], [255, 35], [155, 40], [245, 90], [200, 75], [130, 75], [165, 200], [110, 200], [80, 245]], float)
+    cam = np.array([[257.46, -4.39, 422.02], [-154.36, 30.02, 432.47], [70.12, 105.43, 389.64], [-15.76, 16.87, 429.57], [136.54, 14.11, 421.78], [-78.13, 90.04, 404.36], [151.38, 71.4, 398.32], [63.11, 39.9, 415.89], [-65.61, 4.05, 437.54], [2.17, 72.69, 406.52], [235.61, 18.73, 414.18], [-54.6, 31.93, 425.9], [112.53, 66.19, 402.64], [-20.22, 107.94, 393.92], [28.84, 28.79, 422.27]])
+    robot = np.array([[100, 220], [160, -180], [240, 40], [140, -40], [120, 100], [220, -100], [200, 120], [160, 40], [120, -100], [200, -20], [140, 200], [160, -80], [180, 80], [240, -40], [160, 0]], float)
     c = np.radians([90, 0, -90, 0] * 3 + [90, 0, -90])
     Rc = np.stack([np.stack([np.cos(c), -np.sin(c)], -1), np.stack([np.sin(c), np.cos(c)], -1)], 1)
-    h, u = np.array(CFG["gripper"]["tcp_offset"]), np.array([-0.595, 0.804])
+    h, u = np.array(CFG["gripper"]["tcp_offset"]), np.array([-0.937, 0.349])
     e = (cam @ R.T + t)[:, :2] - robot - Rc @ h
     perp = np.abs(np.einsum("ni,ni->n", e, Rc @ np.array([-u[1], u[0]])))
     assert np.median(perp) < 2.0 and perp.max() < 4.5
@@ -123,7 +123,7 @@ def test_pick_sequence_same_as_hand_eye():
     """吸盤：和 Hand-eye 專案一樣的取放順序。"""
     arm = WlkataArm(PUMP, dry_run=True, dry_sleep=0, verbose=False)
     arm.pick_and_place((160.0, -30.0, 62.8), (150.0, 90.0, 64.8))
-    assert arm.log == ["move motion=0 x=160.0 y=-30.0 z=140.0", "move motion=1 x=160.0 y=-30.0 z=61.8", "pump 1",
+    assert [m for m in arm.log if not m.startswith("speed")] == ["move motion=0 x=160.0 y=-30.0 z=140.0", "move motion=1 x=160.0 y=-30.0 z=61.8", "pump 1",
                        "move motion=1 x=160.0 y=-30.0 z=140.0", "move motion=0 x=150.0 y=90.0 z=140.0",
                        "move motion=1 x=150.0 y=90.0 z=64.8", "pump 2", "pump 0", "move motion=1 x=150.0 y=90.0 z=140.0",
                        "move motion=0 x=140.0 y=130.0 z=180.0"]
@@ -145,7 +145,7 @@ def test_gripper_pick_sequence():
     arm = WlkataArm(cfg, dry_run=True, dry_sleep=0, verbose=False)
     arm.pick_and_place((200.0, 10.0, 85.0), (172.0, -150.0, 64.8), yaw=80.0)   # 積木轉 80° = 轉 -10° 就對齊
     zg, zd, c = 65.0 + g["grip_h"], 65.0 + g["grip_h"] + g["drop_lift"], cfg["orientation"]["c"] - 10.0 * g["c_sign"]
-    assert arm.log == [f"move motion=0 x=200.0 y=10.0 z=140.0 c={c}", f"gripper S{g['open_s']}",
+    assert [m for m in arm.log if not m.startswith("speed")] == [f"move motion=0 x=200.0 y=10.0 z=140.0 c={c}", f"gripper S{g['open_s']}",
                        f"move motion=1 x=200.0 y=10.0 z={zg} c={c}", f"gripper S{g['close_s']}",
                        f"move motion=1 x=200.0 y=10.0 z=140.0 c={c}", "move motion=0 x=172.0 y=-150.0 z=140.0",
                        f"move motion=1 x=172.0 y=-150.0 z={zd}", f"gripper S{g['open_s']}",
@@ -262,3 +262,100 @@ def test_block_height_check_allows_low_reading_not_high():
     assert loc.not_block(mask, top, 12.5, H) == ""
     assert "高度" in loc.not_block(mask, top, 9.0, H)
     assert "高度" in loc.not_block(mask, top, 28.0, H)
+
+
+def test_transit_moves_use_faster_speed():
+    """換點的中間移動用 speed_transit，下降夾取、放下用 speed（2026-12-19 使用者要求中間移動快一點）。"""
+    cfg = dict(CFG, effector="gripper", speed=2000, speed_transit=3000)
+    arm = WlkataArm(cfg, dry_run=True, dry_sleep=0, verbose=False)
+    arm.pick_and_place([200.0, 10.0, 80.0], cfg["drop_zones"]["plastic"], yaw=0.0)
+    spd = None
+    for m in arm.log:
+        if m.startswith("speed"):
+            spd = int(m.split()[1])
+        elif m.startswith("move") and " z=140.0" not in m:      # 低於搬運高度：下降、夾取、放下
+            assert spd in (None, 2000), m
+    assert "speed 3000" in arm.log and "speed 2000" in arm.log
+
+
+def test_move_raises_when_arm_did_not_arrive():
+    """控制器沒執行（座標沒變）→ Unsafe，當成到不了。"""
+    from eco_robot.arm.wlkata import Unsafe
+
+    class Fake:
+        def __init__(self):
+            self.state_all = dict(coordinate_X=150.0, coordinate_Y=0.0, coordinate_Z=140.0)
+
+        def write_coordinate(self, *a, **k):
+            pass
+
+        def get_state(self):
+            return "Idle"
+
+        def get_status(self):
+            pass
+
+    cfg = handeye.load_config()
+    arm = WlkataArm(cfg, dry_run=True, verbose=False)
+    arm.dry_run, arm.arm = False, Fake()
+    arm.move_to(150.0, 0.0, 140.0)                      # 到了：不丟錯
+    with pytest.raises(Unsafe):
+        arm.move_to(117.5, -11.8, 68.0)                 # 停在上方沒動
+
+
+def test_short_move_skips_retract_hub_and_look_pose():
+    """重夾放歪的積木（30 mm 內）直接平移，不繞縮回點；pick_and_place(then=look) 放完原地抬高拍照，不回停靠點。"""
+    cfg = dict(CFG, effector="gripper", look_stay_z=[180.0, 220.0], local_move_mm=30.0)
+    arm = WlkataArm(cfg, dry_run=True, verbose=False)
+    arm.pos = (169.0, -130.0, 140.0, cfg["orientation"]["c"])
+    arm.log.clear()
+    arm.travel(175.0, -125.0)
+    hx, hy = cfg["retract"]
+    assert not any(f"x={hx} y={hy} " in m for m in arm.log)
+    arm.log.clear()
+    arm.pick_and_place((200.0, 10.0, 85.0), (172.0, -150.0, 64.8), yaw=34.0,
+                       then=lambda: arm.look([], tuple(CALIB[1]), CFG["z_table"] + 20.0))
+    moves = [m for m in arm.log if m.startswith("move")]
+    assert " z=180.0" in moves[-1] and moves[-1].split(" z=")[0] == moves[-2].split(" z=")[0]   # 放完原地往上拍照
+    px, py = cfg["park"][:2]
+    assert not any(f"x={px} y={py} " in m for m in moves)
+
+
+def test_stable_objects_marks_class_disagreement_unsure():
+    a = [dict(cls="glass", conf=0.8, robot_mm=[150.0, 80.0, 85.0], note="")]
+    b = [dict(cls="paper", conf=0.77, robot_mm=[150.5, 80.2, 85.0], note="")]
+    out, ok = handeye.stable_objects(a, b)
+    assert ok and out[0]["conf"] < 0.5 and "不同類別" in out[0]["note"]
+    out, _ = handeye.stable_objects(a, [dict(b[0], cls="glass")])
+    assert out[0]["conf"] == 0.8
+    # 另一張自己也沒把握（0.49）：不算矛盾，照有把握的那張（2026-12-20 寶特瓶沒撿）
+    unsure = dict(b[0], cls="metal", conf=0.49)
+    out, _ = handeye.stable_objects(a, [unsure])
+    assert out[0]["cls"] == "glass" and out[0]["conf"] == 0.8
+    out, _ = handeye.stable_objects([dict(unsure, robot_mm=a[0]["robot_mm"])], b)
+    assert out[0]["cls"] == "paper" and out[0]["conf"] == 0.77 and out[0]["robot_mm"] == a[0]["robot_mm"]
+
+
+def test_look_rises_in_place_unless_it_hides_a_target():
+    """放完積木：原地往上拍照（不回停靠點）；會擋住還沒撿的積木或自己那格時換下一個姿勢。"""
+    from eco_robot.arm import occlusion
+    cam = tuple(CALIB[1])
+    zp = CFG["z_table"] + 20.0
+    cfg = dict(CFG, effector="gripper", look_stay_z=[180.0, 220.0], look=None)
+    arm = WlkataArm(cfg, dry_run=True, verbose=False)
+    arm.pos = (96.3, 128.2, 140.0, cfg["orientation"]["c"])
+    arm.log.clear()
+    arm.look([(150.0, -80.0), (96.3, 128.2)], cam, zp)
+    assert [m for m in arm.log if m.startswith("move")] == ["move motion=1 x=96.3 y=128.2 z=180.0"]
+    # 指尖投影正好落在一塊積木上：原地抬高都會擋到 → 回停靠點
+    p = (96.3, 128.2, 180.0)
+    shadow = occlusion._project(p, cam, zp)[:2]
+    arm.pos = (96.3, 128.2, 140.0, cfg["orientation"]["c"])
+    arm.log.clear()
+    arm.look([shadow], cam, zp)
+    px, py, pz = cfg["park"][:3]
+    assert arm.log[-1] == f"move motion=1 x={px} y={py} z={pz}"
+    # 已經在停靠點：不動
+    arm.log.clear()
+    arm.look([], cam, zp)
+    assert not [m for m in arm.log if m.startswith("move")]

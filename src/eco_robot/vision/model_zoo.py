@@ -29,7 +29,7 @@ from typing import Optional
 
 import numpy as np
 
-from eco_robot.paths import ROOT, WEIGHTS
+from eco_robot.paths import OUT, ROOT, WEIGHTS
 
 ZOO_DIR = os.path.join(WEIGHTS, "zoo")
 
@@ -252,7 +252,7 @@ def main():
         import cv2
         spec, folder = a.args
         det = load_detector(spec, a.conf)
-        out = os.path.join(ROOT, "out", f"predict_{spec.replace('+', '_')}")
+        out = os.path.join(OUT, f"predict_{spec.replace('+', '_')}")
         os.makedirs(out, exist_ok=True)
         files = sorted(f for f in glob.glob(os.path.join(folder, "*"))
                        if f.lower().endswith((".jpg", ".jpeg", ".png")))

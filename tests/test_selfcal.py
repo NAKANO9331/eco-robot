@@ -173,7 +173,7 @@ def test_selfcal_never_presses_when_pick_fails():
     assert arm.log[-1] in ("release", "ee_off")
 
 
-def run_sim(err, misalign, turn, effector="gripper"):
+def run_sim(err, misalign, turn, effector="gripper", active=False):
     cfg_true = dict(CFG, z_table=42.8, effector=effector)
     arm = FakeArm(err, cfg_true["z_table"], cfg=cfg_true)
     cam = FakeCam(arm, cfg_true)
@@ -185,8 +185,10 @@ def run_sim(err, misalign, turn, effector="gripper"):
     cfg_run = dict(CFG, z_table=42.8 - err[2] + off, effector=effector,   # 標定點固定，不跟實機設定檔走
                    selfcal_points=[[160.0, -110.0], [160.0, 0.0], [160.0, 50.0], [200.0, -110.0], [200.0, 0.0],
                                    [210.0, 110.0], [240.0, -110.0], [240.0, 0.0], [240.0, 110.0]])
-    res = selfcal.SelfCal(arm, cam, cfg_run, ask=ask, log=lambda *_: None, avg=1, turn=turn,
-                          guess=CALIB_TOP if turn else None).run()  # 實機用舊標定當 guess（只用到它的旋轉）
+    sc = selfcal.SelfCal(arm, cam, cfg_run, ask=ask, log=lambda *_: None, avg=1, turn=turn,
+                         guess=CALIB_TOP if turn else None, active=active)  # 實機用舊標定當 guess（只用到它的旋轉）
+    res = sc.run()
+    res["n_points"] = len(sc.points)
     assert min(arm.zs) >= z_pick(cfg_run) - 1e-6                 # 從不低於抓取高度：不往桌面下壓
     R, t = CALIB_TOP
     worst = 0.0
@@ -211,6 +213,14 @@ def test_selfcal_simulated(err, effector):
     assert worst < 3.5
     (h,) = res["hold"].values()
     assert np.hypot(*h) < 1.5                                    # 先自動置中過，之後吸著的積木幾乎在正中間
+
+
+def test_selfcal_active_points():
+    """主動選點（vision/calib/design）：不用固定點，量完 8～12 點自己停，標定一樣準。"""
+    res, worst = run_sim((8.0, -6.0, -3.0), (5.0, -4.0), turn=90.0, active=True)
+    assert 8 <= res["n_points"] <= 12 and len(res["cam_pts"]) == res["n_points"]
+    assert len(set(np.round(res["angles"]) % 180)) >= 2              # 兩種手指方向都用到
+    assert worst < 3.5
 
 
 def test_selfcal_without_turn_keeps_misalignment():
@@ -331,3 +341,14 @@ def test_solve_turned_recovers_both_directions():
     assert np.abs(p - blk).max() < 1.5                      # 兩個方向都準（含加的 0.3 mm 雜訊）
     assert np.linalg.norm(r["hold"][0] - h) < 1.0 and abs(abs(r["slide_dir"] @ u) - 1) < 1e-2
     assert np.median(r["resid"]) < 0.6
+
+
+def test_pick_nearest_rejects_block_left_at_previous_point():
+    """夾爪沒把積木夾回來、空手到下一點：相機只看得到留在上一點的積木，不能把它當成這一點量到的（2026-12-19 實機）。"""
+    sc = selfcal.SelfCal(None, None, dict(CFG), guess=CALIB)
+    R, t = CALIB
+    here = np.array([200.0, 0.0])
+    near = ((np.array([*here + [5.0, -3.0], 85.0]) - t) @ R, 20.0)       # 這一點的積木（相機座標）
+    far = ((np.array([*here + [0.0, -90.0], 85.0]) - t) @ R, 20.0)       # 上一點留下的
+    assert sc.pick_nearest([far, near], here) is near
+    assert sc.pick_nearest([far], here) is None

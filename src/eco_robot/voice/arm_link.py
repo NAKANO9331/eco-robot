@@ -49,10 +49,14 @@ def describe_done(ev):
     if r == "error":
         return "手臂或相機出了問題，已經停下來。" + ("先放好了%s。" % got if got else "")
     if not got:
+        if ev.get("unsure"):
+            return "桌上有%s個我看不清楚是什麼，沒有撿，請把它轉個方向再試一次。" % n_zh(ev["unsure"])
         return {"stuck": "桌上有要撿的東西，但手臂吸不到或到不了。"}.get(r, "桌上沒有找到要撿的東西。")
     s = "撿好了，%s已經放進回收桶。" % got
     if r == "stuck" and left:
         s += "還有%s個吸不到或到不了。" % n_zh(left)
+    if ev.get("unsure"):
+        s += "還有%s個我看不清楚是什麼，沒有撿，請把它轉個方向再試一次。" % n_zh(ev["unsure"])
     return s
 
 

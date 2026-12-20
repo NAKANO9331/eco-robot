@@ -32,3 +32,6 @@ eval/results/
 docs/
 eval/frozen/
 !README.md
+
+# ---------- 標定前的自動備份（只留本機）
+config/calibration/*.before*

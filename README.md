@@ -18,17 +18,21 @@ eco-robot/
 │  ├─ paths.py               專案路徑（全部程式從這裡取路徑）
 │  ├─ voice/                 語音：收音、語音辨識、對話主程式 chat.py、指令解析、語音合成、連接手臂
 │  ├─ rag/                   問答：檢索、重排序、Gemma 作答（llama.cpp）、地名容錯、安全檢查
-│  ├─ arm/                   手臂：指令伺服程式 server.py、WLKATA＋夾爪驅動 wlkata.py
+│  ├─ arm/                   手臂：指令伺服程式 server.py、WLKATA＋夾爪驅動 wlkata.py、
+│  │                         拍照時手臂會不會擋住積木 occlusion.py
 │  └─ vision/                視覺：相機定位 handeye.py、自我標定 selfcal.py、桌面幾何 table.py、
-│                            相機碰動檢查 camera_check.py；圖片積木 blocks.py、垃圾分類模型 model_zoo.py
+│                            相機碰動檢查 camera_check.py、動態校準 dynamic_calib.py；
+│                            圖片積木 blocks.py、垃圾分類模型 model_zoo.py
 ├─ config/                   所有設定
 │  ├─ handeye.json           相機、手臂、夾爪、五色積木、撿取範圍、放置格、標定點
 │  ├─ rag.json               問答檢索參數
-│  ├─ calibration/           標定 hand_eye_calib.npz、標定時的參考照片（相機碰動檢查、範圍來源）
+│  ├─ calibration/           標定 hand_eye_calib.npz、標定時的參考照片（相機碰動檢查、範圍來源）、
+│  │                         動態校準參考 dynamic_ref.npz
 │  ├─ block_refs/            圖片積木的參考圖（<類別>/<物品名>_*.png）
 │  └─ model_trust.json       垃圾分類模型集成的各類權重
 ├─ scripts/                  開發工具（不屬於執行時程式）
-│  ├─ calibration/handeye/   self_calib.py 自我標定、arm_check.py 實機檢查
+│  ├─ calibration/handeye/   self_calib.py 自我標定、arm_check.py 實機檢查、camera_align.py 相機即時對位、
+│  │                         dynamic_ref.py 動態校準參考、enroll_cells.py 存積木參考圖、drop_correction.py 放置補償
 │  ├─ data/                  下載官方資料、建立 RAG 語料、產生資料清冊
 │  ├─ eval/                  問答（rag_evaluate）與語音（e2e、voice_evaluate、錄音）評測
 │  ├─ train/                 準備資料集、訓練與比較垃圾分類模型
@@ -94,7 +98,15 @@ Remove-Item Env:HF_HUB_OFFLINE
 | 看看桌上有什麼 | 只看，唸出看到的東西 |
 | 停止／暫停／繼續／歸位 | 停止不必確認，動作中隨時有效 |
 
-**標定**（相機、手臂底座或墊子動過才需要；系統偵測到相機被碰動會停下來提醒）：
+**動態校準**：每次撿之前拍的照片都和參考照片比，相機、墊子、手臂被碰動幾 mm 會自動修正標定、撿取範圍和放置格；
+動超過 30 mm／5° 才停下來要求重新標定。相機被碰歪時，先用即時畫面把相機對回原位：
+
+```powershell
+.venv\Scripts\python.exe scripts\calibration\handeye\camera_align.py      # 即時畫面疊參考邊線，顯示要往哪裡移
+.venv\Scripts\python.exe scripts\calibration\handeye\dynamic_ref.py --check  # 看現在相機、墊子、手臂各偏多少
+```
+
+**標定**（相機、手臂底座或墊子動太多才需要；寫入後會自動重存動態校準參考）：
 
 ```powershell
 .venv\Scripts\python.exe scripts\calibration\handeye\arm_check.py visit            # 空手走一遍標定點，確認都看得到
@@ -112,10 +124,11 @@ Remove-Item Env:HF_HUB_OFFLINE
 | 檔案 | 內容 |
 |---|---|
 | `config/rag.json` | 檢索筆數、分數門檻、作答長度 |
-| `config/handeye.json` | 序列埠、相機、桌面高度、搬運高度、縮回點、停靠點、夾爪（指尖偏移、轉角）、五色 HSV、撿取範圍、放置格、標定點、相機碰動檢查 |
+| `config/handeye.json` | 序列埠、相機、桌面高度、搬運高度、縮回點、停靠點、夾爪（指尖偏移、轉角）、五色 HSV、撿取範圍、放置格、標定點、相機碰動檢查、動態校準門檻、放置補償、拍照姿勢 |
 | `config/calibration/hand_eye_calib.npz` | 標定：手臂(mm) = R · 相機(mm) + t（`self_calib.py` 寫入） |
 | `config/calibration/hand_eye_ref.png`、`regions_ref.png` | 標定時的空桌照片：相機碰動檢查、撿取範圍與放置格的來源 |
-| `config/block_refs/` | 圖片積木參考圖；目前是 `assets/block_pictures` 13 張照片的原圖 |
+| `config/calibration/dynamic_ref.npz` | 動態校準參考（手臂在停靠點的彩色＋深度照片、當時的標定） |
+| `config/block_refs/` | 圖片積木參考圖：印出來的 5 張原圖，加上相機實拍、放在格子裡拍的照片（`enroll_cells.py`） |
 | `config/model_trust.json` | 分類模型集成時各類的權重 |
 
 可選的環境變數（預設都會自動判斷）：`ECO_DEVICE`（向量與重排序用 cuda／cpu）、`ECO_ASR_DEVICE`（語音辨識）、`ECO_LLM_PORT`（llama-server 連接埠，預設 8089）、`ECO_LLAMA_SERVER`（llama-server.exe 位置）。
